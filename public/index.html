@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fantasy Football Live Scores</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .week-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 25px;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+        
+        .matchups-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        
+        .matchup-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+        
+        .matchup-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .matchup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .matchup-id {
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        
+        .status.live {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .status.final {
+            background: #51cf66;
+            color: white;
+        }
+        
+        .custom-playoff {
+            background: #ffd43b;
+            color: #333;
+            padding: 4px 8px;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            margin-left: 10px;
+        }
+        
+        .teams {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .team {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-radius: 10px;
+            background: #f8f9fa;
+        }
+        
+        .team.winner {
+            background: #e8f5e8;
+            border: 2px solid #51cf66;
+        }
+        
+        .team-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .team-name {
+            font-weight: bold;
+        }
+        
+        .team-record {
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        .team-points {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .standings {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .standings h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .standings-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .standings-table th,
+        .standings-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .standings-table th {
+            background: #f8f9fa;
+            font-weight: bold;
+        }
+        
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.2rem;
+            margin: 50px 0;
+        }
+        
+        .refresh-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-left: 20px;
+            transition: background 0.2s;
+        }
+        
+        .refresh-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏈 Fantasy Football Live Scores</h1>
+            <div class="week-info">
+                <span id="week-display">Loading...</span>
+                <button class="refresh-btn" onclick="loadData()">🔄 Refresh</button>
+            </div>
+        </div>
+        
+        <div id="loading" class="loading">Loading matchups...</div>
+        
+        <div id="matchups-container" class="matchups-grid" style="display: none;"></div>
+        
+        <div id="standings-container" class="standings" style="display: none;">
+            <h2>📊 League Standings</h2>
+            <table class="standings-table">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Team</th>
+                        <th>Record</th>
+                        <th>Win %</th>
+                        <th>Points For</th>
+                    </tr>
+                </thead>
+                <tbody id="standings-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+        
+        async function loadData() {
+            try {
+                document.getElementById('loading').style.display = 'block';
+                document.getElementById('matchups-container').style.display = 'none';
+                document.getElementById('standings-container').style.display = 'none';
+                
+                const [matchupsRes, standingsRes] = await Promise.all([
+                    fetch(`${API_BASE}/api/matchups`),
+                    fetch(`${API_BASE}/api/standings`)
+                ]);
+                
+                const matchupsData = await matchupsRes.json();
+                const standingsData = await standingsRes.json();
+                
+                displayWeek(matchupsData.week);
+                displayMatchups(matchupsData.matchups);
+                displayStandings(standingsData.standings);
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('matchups-container').style.display = 'grid';
+                document.getElementById('standings-container').style.display = 'block';
+                
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('loading').textContent = 'Error loading data. Please try again.';
+            }
+        }
+        
+        function displayWeek(week) {
+            document.getElementById('week-display').textContent = `Week ${week}`;
+        }
+        
+        function displayMatchups(matchups) {
+            const container = document.getElementById('matchups-container');
+            container.innerHTML = '';
+            
+            matchups.forEach(matchup => {
+                const card = document.createElement('div');
+                card.className = 'matchup-card';
+                
+                const isCustom = matchup.is_custom_playoff;
+                const customLabel = isCustom ? '<span class="custom-playoff">9th/10th Playoff</span>' : '';
+                
+                card.innerHTML = `
+                    <div class="matchup-header">
+                        <span class="matchup-id">Matchup ${matchup.matchup_id}${customLabel}</span>
+                        <span class="status ${matchup.status}">${matchup.status.toUpperCase()}</span>
+                    </div>
+                    <div class="teams">
+                        <div class="team ${matchup.winner === 'team1' ? 'winner' : ''}">
+                            <div class="team-info">
+                                <div class="avatar">${getInitials(matchup.team1.name)}</div>
+                                <div>
+                                    <div class="team-name">${matchup.team1.name}</div>
+                                    <div class="team-record">${matchup.team1.record}</div>
+                                </div>
+                            </div>
+                            <div class="team-points">${matchup.team1.points}</div>
+                        </div>
+                        <div class="team ${matchup.winner === 'team2' ? 'winner' : ''}">
+                            <div class="team-info">
+                                <div class="avatar">${getInitials(matchup.team2.name)}</div>
+                                <div>
+                                    <div class="team-name">${matchup.team2.name}</div>
+                                    <div class="team-record">${matchup.team2.record}</div>
+                                </div>
+                            </div>
+                            <div class="team-points">${matchup.team2.points}</div>
+                        </div>
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        function displayStandings(standings) {
+            const tbody = document.getElementById('standings-body');
+            tbody.innerHTML = '';
+            
+            standings.forEach(team => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${team.rank}</td>
+                    <td>${team.name}</td>
+                    <td>${team.record}</td>
+                    <td>${team.win_percentage}%</td>
+                    <td>${team.points_for.toFixed(1)}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        function getInitials(name) {
+            return name.split(' ').map(word => word[0]).join('').toUpperCase().slice(0, 2);
+        }
+        
+        // Load data on page load
+        loadData();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(loadData, 30000);
+    </script>
+</body>
+</html>
