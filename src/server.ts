@@ -36,24 +36,6 @@ app.get('/api/current-week', async (req, res) => {
     }
 });
 
-app.get('/api/test-fix', async (req, res) => {
-    try {
-        const matchups = await getCurrentMatchups();
-        res.json({ 
-            matchupCount: matchups.length,
-            matchupIds: matchups.map(m => m.matchup_id),
-            duplicateCheck: {
-                kroplink_matchups: matchups.filter(m => 
-                    m.team1.name === 'kroplink' || m.team2.name === 'kroplink'
-                ).map(m => ({ id: m.matchup_id, custom: m.is_custom_playoff }))
-            },
-            timestamp: new Date().toISOString()
-        });
-    } catch (error) {
-        res.status(500).json({ error: String(error) });
-    }
-});
-
 app.get('/api/nfl-state', async (req, res) => {
     try {
         const response = await axios.get(`${API_URL}/state/nfl`);
@@ -76,14 +58,7 @@ app.get('/api/matchups', async (req, res) => {
         res.json({ 
             matchups, 
             week: currentWeek,
-            timestamp: new Date().toISOString(),
-            version: "v2.2-debug",
-            matchupCount: matchups.length,
-            debug: {
-                nflWeek: nflState.week,
-                nflSeasonType: nflState.season_type,
-                requestedWeek: currentWeek
-            }
+            timestamp: new Date().toISOString()
         });
     } catch (error) {
         console.error('Error fetching matchups:', error);

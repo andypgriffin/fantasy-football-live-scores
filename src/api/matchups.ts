@@ -26,13 +26,8 @@ export interface MatchupSummary {
 export async function getCurrentMatchups(week?: number): Promise<MatchupSummary[]> {
     const processedMatchups = await processLiveScores(LEAGUE_ID, week);
     
-    console.log('Before filtering:', processedMatchups.length, 'matchups');
-    console.log('Matchup IDs:', processedMatchups.map(m => m.matchup_id));
-    
-    // TEMPORARY DIRECT FIX: Remove matchup with null ID
+    // Fix: Remove duplicate matchups with null ID (keeps custom playoff matchup 999)
     const filteredMatchups = processedMatchups.filter(matchup => matchup.matchup_id !== null);
-    
-    console.log('After filtering:', filteredMatchups.length, 'matchups');
     
     return filteredMatchups.map(matchup => {
         const summary: MatchupSummary = {
