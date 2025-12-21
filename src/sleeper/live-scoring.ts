@@ -406,44 +406,50 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
             week
         );
         
-        return starters
-            .map(starter => {
-                const player = playerData[starter.player_id];
-                
-                // Skip unknown players (likely dropped/released players)
-                if (!player) {
-                    console.warn(`Unknown player ID: ${starter.player_id} - skipping`);
-                    return null;
-                }
-                
-                const enhanced = enhancedProjections[starter.player_id];
-                
-                // Determine status from enhanced projections
-                let status: 'not_started' | 'live' | 'finished';
-                switch (enhanced?.status) {
-                    case 'live':
-                    case 'overtime':
-                        status = 'live';
-                        break;
-                    case 'finished':
-                        status = 'finished';
-                        break;
-                    default:
-                        status = 'not_started';
-                }
-                
+        return starters.map(starter => {
+            const player = playerData[starter.player_id];
+            
+            // Handle empty roster slots (player_id is "0" or empty, or player doesn't exist)
+            if (!starter.player_id || starter.player_id === "0" || !player) {
                 return {
-                    player_id: starter.player_id,
-                    name: `${player.first_name} ${player.last_name}`,
-                    position: player.position || 'N/A',
-                    team: player.team || 'FA',
-                    points: starter.points,
-                    projected_points: enhanced?.live || enhanced?.original || 0,
-                    status,
-                    opponent: player.opponent || undefined
+                    player_id: starter.player_id || "0",
+                    name: "Empty Slot",
+                    position: "EMPTY",
+                    team: "",
+                    points: starter.points || 0,
+                    projected_points: 0,
+                    status: 'not_started' as const,
+                    opponent: undefined
                 };
-            })
-            .filter((player): player is NonNullable<typeof player> => player !== null); // Remove null entries (unknown players)
+            }
+            
+            const enhanced = enhancedProjections[starter.player_id];
+            
+            // Determine status from enhanced projections
+            let status: 'not_started' | 'live' | 'finished';
+            switch (enhanced?.status) {
+                case 'live':
+                case 'overtime':
+                    status = 'live';
+                    break;
+                case 'finished':
+                    status = 'finished';
+                    break;
+                default:
+                    status = 'not_started';
+            }
+            
+            return {
+                player_id: starter.player_id,
+                name: `${player.first_name} ${player.last_name}`,
+                position: player.position || 'N/A',
+                team: player.team || 'FA',
+                points: starter.points,
+                projected_points: enhanced?.live || enhanced?.original || 0,
+                status,
+                opponent: player.opponent || undefined
+            };
+        });
     };
     
     // Check if this is a custom playoff matchup
@@ -517,44 +523,50 @@ async function getCustomPlayoffDetails(
             weekNum
         );
         
-        return startersWithPoints
-            .map(starter => {
-                const player = playerData[starter.player_id];
-                
-                // Skip unknown players (likely dropped/released players)
-                if (!player) {
-                    console.warn(`Unknown player ID: ${starter.player_id} - skipping`);
-                    return null;
-                }
-                
-                const enhanced = enhancedProjections[starter.player_id];
-                
-                // Determine status from enhanced projections
-                let status: 'not_started' | 'live' | 'finished';
-                switch (enhanced?.status) {
-                    case 'live':
-                    case 'overtime':
-                        status = 'live';
-                        break;
-                    case 'finished':
-                        status = 'finished';
-                        break;
-                    default:
-                        status = 'not_started';
-                }
-                
+        return startersWithPoints.map(starter => {
+            const player = playerData[starter.player_id];
+            
+            // Handle empty roster slots (player_id is "0" or empty, or player doesn't exist)
+            if (!starter.player_id || starter.player_id === "0" || !player) {
                 return {
-                    player_id: starter.player_id,
-                    name: `${player.first_name} ${player.last_name}`,
-                    position: player.position || 'N/A',
-                    team: player.team || 'FA',
-                    points: starter.points,
-                    projected_points: enhanced?.live || enhanced?.original || 0,
-                    status,
-                    opponent: player.opponent || undefined
+                    player_id: starter.player_id || "0",
+                    name: "Empty Slot",
+                    position: "EMPTY",
+                    team: "",
+                    points: starter.points || 0,
+                    projected_points: 0,
+                    status: 'not_started' as const,
+                    opponent: undefined
                 };
-            })
-            .filter((player): player is NonNullable<typeof player> => player !== null); // Remove null entries (unknown players)
+            }
+            
+            const enhanced = enhancedProjections[starter.player_id];
+            
+            // Determine status from enhanced projections
+            let status: 'not_started' | 'live' | 'finished';
+            switch (enhanced?.status) {
+                case 'live':
+                case 'overtime':
+                    status = 'live';
+                    break;
+                case 'finished':
+                    status = 'finished';
+                    break;
+                default:
+                    status = 'not_started';
+            }
+            
+            return {
+                player_id: starter.player_id,
+                name: `${player.first_name} ${player.last_name}`,
+                position: player.position || 'N/A',
+                team: player.team || 'FA',
+                points: starter.points,
+                projected_points: enhanced?.live || enhanced?.original || 0,
+                status,
+                opponent: player.opponent || undefined
+            };
+        });
     };
     
     // Create TBD players for week 17 if not yet available
