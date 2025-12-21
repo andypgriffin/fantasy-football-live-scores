@@ -494,7 +494,7 @@ async function getCustomPlayoffDetails(
         return starters.map(playerId => {
             const player = playerData[playerId];
             const playerPoints = pointsMap[playerId] || 0;
-            const status = isFinal ? 'finished' : determinePlayerStatus(player, nflState, weekNum, playerPoints);
+            const status = determinePlayerStatus(player, nflState, weekNum, playerPoints);
             
             // Get projected points - use actual projection if available, otherwise estimate
             let projectedPoints = 0;
