@@ -169,6 +169,18 @@
             color: #333;
         }
         
+        .player-status.not_started::before {
+            content: "🟡 ";
+        }
+        
+        .player-status.live::before {
+            content: "🔴 ";
+        }
+        
+        .player-status.finished::before {
+            content: "🟢 ";
+        }
+        
         .week-section {
             margin-bottom: 20px;
             border: 1px solid #e0e0e0;
@@ -348,10 +360,42 @@
         .refresh-btn:hover {
             background: rgba(255, 255, 255, 0.3);
         }
+        
+        .debug-panel {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            max-width: 300px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .debug-toggle {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            z-index: 1001;
+        }
     </style>
 </head>
 <body>
     <div class="container">
+        <button class="debug-toggle" onclick="toggleDebug()">Debug</button>
+        <div id="debug-panel" class="debug-panel"></div>
+        
         <div class="header">
             <h1>🏈 Fantasy Football Live Scores</h1>
             <div class="week-info">
@@ -489,8 +533,11 @@
                 detailsDiv.innerHTML = '<div class="loading-details">Loading player details...</div>';
                 
                 try {
+                    console.log(`🔍 Fetching details for matchup ${matchupId}`);
                     const response = await fetch(`${API_BASE}/api/matchups/${matchupId}/details`);
                     const data = await response.json();
+                    
+                    console.log(`📊 Received data for matchup ${matchupId}:`, data);
                     
                     if (data.details) {
                         displayMatchupDetails(detailsDiv, data.details);
@@ -505,11 +552,15 @@
         }
         
         function displayMatchupDetails(container, details) {
+            console.log(`🎯 Displaying details for matchup ${details.matchup_id}:`, details);
+            
             if (details.is_custom_playoff && details.team1.weeks) {
                 // Custom playoff with dual weeks
+                console.log('📅 Custom playoff matchup detected');
                 container.innerHTML = displayCustomPlayoffDetails(details);
             } else {
                 // Regular matchup
+                console.log('⚽ Regular matchup detected');
                 container.innerHTML = displayRegularMatchupDetails(details);
             }
         }
@@ -602,6 +653,8 @@
         }
         
         function createPlayerCard(player) {
+            console.log(`👤 Creating player card:`, player);
+            
             if (player.name === 'TBD') {
                 return `
                     <div class="player-card tbd-player">
@@ -625,7 +678,7 @@
                         <span class="actual-points">${player.points.toFixed(1)}</span>
                         <span class="projected-points">/ ${player.projected_points.toFixed(1)}</span>
                     </div>
-                    <div class="player-status ${player.status}">${player.status.replace('_', ' ').toUpperCase()}</div>
+                    <div class="player-status ${player.status}" data-status="${player.status}">${player.status.replace('_', ' ').toUpperCase()}</div>
                 </div>
             `;
         }
@@ -650,6 +703,44 @@
         function getInitials(name) {
             return name.split(' ').map(word => word[0]).join('').toUpperCase().slice(0, 2);
         }
+        
+        // Debug functions
+        let debugMessages = [];
+        
+        function addDebugMessage(message) {
+            debugMessages.push(`${new Date().toLocaleTimeString()}: ${message}`);
+            if (debugMessages.length > 20) {
+                debugMessages.shift();
+            }
+            updateDebugPanel();
+        }
+        
+        function updateDebugPanel() {
+            const panel = document.getElementById('debug-panel');
+            if (panel) {
+                panel.innerHTML = debugMessages.join('<br>');
+                panel.scrollTop = panel.scrollHeight;
+            }
+        }
+        
+        function toggleDebug() {
+            const panel = document.getElementById('debug-panel');
+            const button = document.querySelector('.debug-toggle');
+            if (panel.style.display === 'none' || !panel.style.display) {
+                panel.style.display = 'block';
+                button.textContent = 'Hide Debug';
+            } else {
+                panel.style.display = 'none';
+                button.textContent = 'Debug';
+            }
+        }
+        
+        // Override console.log to also show in debug panel
+        const originalConsoleLog = console.log;
+        console.log = function(...args) {
+            originalConsoleLog.apply(console, args);
+            addDebugMessage(args.join(' '));
+        };
         
         // Load data on page load
         loadData();
