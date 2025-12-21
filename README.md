@@ -12,6 +12,10 @@ A live scoring system for your Sleeper fantasy football league with custom playo
 - 🚀 REST API ready for frontend integration
 - ☁️ Vercel deployment ready
 - 📱 Responsive web dashboard with auto-refresh
+- 🔍 **Expandable matchup details** - Click to view live player scores
+- 📈 **Player projections** - Shows actual vs projected points
+- 🎯 **Live player status** - Real-time game status indicators
+- 📅 **Dual-week playoff display** - Week 16 + Week 17 for custom playoff
 
 ## Quick Start
 
