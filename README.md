@@ -2,6 +2,8 @@
 
 A live scoring system for your Sleeper fantasy football league with custom playoff support.
 
+🏈 **Live Demo**: https://fantasy-football-live-scores.vercel.app
+
 ## Features
 
 - 🏈 Real-time matchup scores from Sleeper API
@@ -9,6 +11,7 @@ A live scoring system for your Sleeper fantasy football league with custom playo
 - 🏆 Custom 9th/10th place playoff matchup (weeks 16-17 combined)
 - 🚀 REST API ready for frontend integration
 - ☁️ Vercel deployment ready
+- 📱 Responsive web dashboard with auto-refresh
 
 ## Quick Start
 
@@ -24,7 +27,7 @@ npm install
 npm run dev
 ```
 
-**API Server:**
+**Web Dashboard:**
 ```bash
 npm run server
 ```
@@ -55,10 +58,12 @@ Returns current week matchups with live scores
       },
       "team2": { ... },
       "status": "live",
-      "winner": "team1"
+      "winner": "team1",
+      "is_custom_playoff": false
     }
   ],
-  "week": 16
+  "week": 16,
+  "timestamp": "2024-12-20T01:00:00.000Z"
 }
 ```
 
@@ -71,25 +76,32 @@ Returns detailed matchup information including player points
 ### GET /api/standings
 Returns league standings sorted by record and points
 
+### GET /api/nfl-state
+Returns current NFL season state from Sleeper API
+
 ## Custom Playoff Format
 
-The system automatically creates a custom matchup (ID: 999) for 9th and 10th place teams during weeks 16 and 17. This matchup combines scores from both weeks to determine the final placement.
+The system automatically creates a custom matchup (ID: 999) for 9th and 10th place teams during weeks 16 and 17. This matchup:
+
+- Combines scores from both weeks 16 and 17
+- Stays "live" until week 17 is completely finished
+- Prevents duplicate matchups when these teams are already playing each other
+- Determines final 9th/10th place standings
 
 ## Deploy to Vercel
 
-1. Install Vercel CLI:
+### Option 1: GitHub Integration (Recommended)
+1. Push your code to GitHub
+2. Connect repository to Vercel
+3. Automatic deployments on every push
+
+### Option 2: Vercel CLI
 ```bash
-npm i -g vercel
+npm install -g vercel
+vercel --prod
 ```
 
-2. Deploy:
-```bash
-vercel
-```
-
-3. Follow the prompts to deploy your project
-
-The `vercel.json` configuration is already set up for serverless deployment.
+The `vercel.json` configuration handles all routing automatically.
 
 ## Configuration
 
@@ -97,6 +109,11 @@ Update your league ID in `src/data/constants.ts`:
 
 ```typescript
 export const LEAGUE_ID = "your_league_id_here";
+
+export const LEAUGE_IDS = {
+    "2025": "your_2025_league_id",
+    "2024": "your_2024_league_id",
+}
 ```
 
 ## Project Structure
@@ -106,39 +123,91 @@ src/
 ├── api/
 │   └── matchups.ts          # High-level API functions
 ├── sleeper/
-│   ├── live-scoring.ts      # Core scoring logic
+│   ├── live-scoring.ts      # Core scoring logic with custom playoff
 │   ├── get-players.ts       # Player data functions
-│   ├── get-users.ts         # User data functions
-│   └── live-scores.ts       # Legacy matchup functions
+│   └── get-users.ts         # User data functions
 ├── data/
 │   └── constants.ts         # Configuration
 ├── index.ts                 # CLI entry point
 └── server.ts                # Express API server
 
-## Next Steps
+public/
+└── index.html               # Web dashboard
 
-### Add a Frontend
-
-The API is ready for any frontend framework:
-
-- **React/Next.js**: Create a dashboard with live-updating scores
-- **Vue/Nuxt**: Build a responsive matchup viewer
-- **Vanilla JS**: Simple HTML page with fetch calls
-
-Example fetch:
-```javascript
-fetch('https://your-app.vercel.app/api/matchups')
-  .then(res => res.json())
-  .then(data => console.log(data.matchups));
+vercel.json                  # Deployment configuration
 ```
 
-### Suggested Features
+## Development
 
-- Auto-refresh scores every 30 seconds
+```bash
+# Install dependencies
+npm install
+
+# Run CLI version
+npm run dev
+
+# Run web server
+npm run server
+
+# Build for production
+npm run build
+
+# Start production server
+npm start
+```
+
+## Features in Detail
+
+### Live Status Detection
+- Regular matchups show as "live" until NFL week advances
+- Custom playoff stays "live" until week 17 is complete
+- Uses Sleeper's NFL state API for accurate timing
+
+### Duplicate Prevention
+- Automatically handles cases where 9th/10th place teams play each other
+- Converts regular matchup to custom playoff format
+- Ensures exactly 5 matchups are always displayed
+
+### Auto-Refresh Dashboard
+- Updates every 30 seconds
+- Responsive design works on mobile and desktop
+- Visual indicators for live vs final games
+- Gradient background with team avatars
+
+## Next Steps
+
+### Add a Frontend Framework
+
+The API is ready for any frontend:
+
+```javascript
+// Example: Fetch current matchups
+fetch('/api/matchups')
+  .then(res => res.json())
+  .then(data => {
+    console.log(`${data.matchups.length} matchups for week ${data.week}`);
+  });
+```
+
+### Suggested Enhancements
+
 - Player-level scoring breakdown
 - Historical matchup data
 - Push notifications for close games
 - Playoff bracket visualization
+- Multiple league support
+
+## Troubleshooting
+
+### Common Issues
+
+**Build Errors**: Ensure all imports use `.js` extensions for ES modules
+**API Errors**: Verify `LEAGUE_ID` in constants.ts
+**Deployment Issues**: Use GitHub → Vercel for best results
+
+### Getting Help
+
+Check the `LLM_DEVELOPMENT_GUIDE.md` for detailed technical documentation and troubleshooting steps.
 
 ## License
 
