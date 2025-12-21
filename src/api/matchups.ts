@@ -1,5 +1,5 @@
-import { processLiveScores } from "../sleeper/live-scoring.js";
-import type { ProcessedMatchup } from "../sleeper/live-scoring.js";
+import { processLiveScores, getMatchupDetails as getMatchupDetailsFromScoring } from "../sleeper/live-scoring.js";
+import type { ProcessedMatchup, MatchupDetails } from "../sleeper/live-scoring.js";
 import { getUsers, getLeagueRosters } from "../sleeper/live-scoring.js";
 import { LEAGUE_ID } from "../data/constants.js";
 
@@ -109,4 +109,7 @@ export async function getLeagueStandings() {
             record: `${team.wins}-${team.losses}${team.ties > 0 ? `-${team.ties}` : ''}`,
             win_percentage: Math.round((team.wins / (team.wins + team.losses + team.ties)) * 1000) / 10
         }));
+}export 
+async function getMatchupDetailsAPI(matchupId: number, week?: number): Promise<MatchupDetails | null> {
+    return await getMatchupDetailsFromScoring(LEAGUE_ID, matchupId, week);
 }

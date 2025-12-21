@@ -1,6 +1,54 @@
 import axios from "axios";
 import { API_URL } from "../data/constants.js";
 
+export interface PlayerDetail {
+    player_id: string;
+    name: string;
+    position: string;
+    team: string;
+    points: number;
+    projected_points: number;
+    status: 'not_started' | 'live' | 'finished';
+    game_time?: string;
+    opponent?: string;
+}
+
+export interface WeekData {
+    week: number;
+    points: number;
+    projected_points: number;
+    players: PlayerDetail[];
+    is_final: boolean;
+}
+
+export interface MatchupDetails {
+    matchup_id: number;
+    week: number;
+    is_custom_playoff: boolean;
+    team1: {
+        user: User;
+        roster: Roster;
+        total_points: number;
+        total_projected: number;
+        starters: PlayerDetail[];
+        weeks?: {
+            week16: WeekData;
+            week17: WeekData;
+        };
+    };
+    team2: {
+        user: User;
+        roster: Roster;
+        total_points: number;
+        total_projected: number;
+        starters: PlayerDetail[];
+        weeks?: {
+            week16: WeekData;
+            week17: WeekData;
+        };
+    };
+}
+
 export interface Player {
     player_id: string;
     points: number;
@@ -13,6 +61,7 @@ export interface Matchup {
     starters: string[];
     points: number;
     players_points: Record<string, number>;
+    players_projected?: Record<string, number>;
 }
 
 export interface User {
@@ -306,5 +355,276 @@ async function getCombinedWeekPoints(
     } catch (error) {
         console.warn(`Could not fetch week ${week} data:`, error);
         return { team1: 0, team2: 0 };
+    }
+}
+
+// Cache for player data
+let playerDataCache: Record<string, any> | null = null;
+
+export async function getPlayerData(): Promise<Record<string, any>> {
+    if (playerDataCache) {
+        return playerDataCache;
+    }
+    
+    const response = await axios.get(`${API_URL}/players/nfl`);
+    playerDataCache = response.data;
+    return playerDataCache || {};
+}
+
+export async function getNFLGames(week: number): Promise<any[]> {
+    try {
+        const response = await axios.get(`${API_URL}/state/nfl`);
+        // Sleeper doesn't provide detailed game schedules, so we'll use game status from matchup data
+        return [];
+    } catch (error) {
+        console.warn('Could not fetch NFL games:', error);
+        return [];
+    }
+}
+
+export async function getMatchupDetails(leagueId: string, matchupId: number, week?: number): Promise<MatchupDetails | null> {
+    const currentWeek = week || await getCurrentWeek();
+    const processedMatchups = await processLiveScores(leagueId, currentWeek);
+    const matchup = processedMatchups.find(m => m.matchup_id === matchupId);
+    
+    if (!matchup) return null;
+    
+    const playerData = await getPlayerData();
+    const nflState = await getNFLState();
+    
+    // Helper function to enrich player details
+    const enrichPlayerDetails = (starters: Array<{player_id: string; points: number}>, projectedPoints: Record<string, number> = {}): PlayerDetail[] => {
+        return starters.map(starter => {
+            const player = playerData[starter.player_id];
+            const status = determinePlayerStatus(player, nflState, currentWeek);
+            
+            return {
+                player_id: starter.player_id,
+                name: player ? `${player.first_name} ${player.last_name}` : 'Unknown Player',
+                position: player?.position || 'N/A',
+                team: player?.team || 'FA',
+                points: starter.points,
+                projected_points: projectedPoints[starter.player_id] || 0,
+                status,
+                opponent: player?.opponent || undefined
+            };
+        });
+    };
+    
+    // Check if this is a custom playoff matchup
+    if (matchup.is_custom_playoff && matchupId === 999) {
+        return await getCustomPlayoffDetails(leagueId, matchup, currentWeek, playerData, nflState);
+    }
+    
+    // Regular matchup details
+    const [team1Matchup, team2Matchup] = await Promise.all([
+        getMatchups(leagueId, currentWeek).then(matchups => 
+            matchups.find(m => m.roster_id === matchup.team1.roster.roster_id)
+        ),
+        getMatchups(leagueId, currentWeek).then(matchups => 
+            matchups.find(m => m.roster_id === matchup.team2.roster.roster_id)
+        )
+    ]);
+    
+    const team1Starters = enrichPlayerDetails(
+        matchup.team1.starters,
+        team1Matchup?.players_projected || {}
+    );
+    
+    const team2Starters = enrichPlayerDetails(
+        matchup.team2.starters,
+        team2Matchup?.players_projected || {}
+    );
+    
+    const team1TotalProjected = team1Starters.reduce((sum, p) => sum + p.projected_points, 0);
+    const team2TotalProjected = team2Starters.reduce((sum, p) => sum + p.projected_points, 0);
+    
+    return {
+        matchup_id: matchup.matchup_id,
+        week: currentWeek,
+        is_custom_playoff: false,
+        team1: {
+            user: matchup.team1.user,
+            roster: matchup.team1.roster,
+            total_points: matchup.team1.points,
+            total_projected: team1TotalProjected,
+            starters: team1Starters
+        },
+        team2: {
+            user: matchup.team2.user,
+            roster: matchup.team2.roster,
+            total_points: matchup.team2.points,
+            total_projected: team2TotalProjected,
+            starters: team2Starters
+        }
+    };
+}
+
+async function getCustomPlayoffDetails(
+    leagueId: string,
+    matchup: ProcessedMatchup,
+    currentWeek: number,
+    playerData: Record<string, any>,
+    nflState: any
+): Promise<MatchupDetails> {
+    // Fetch both week 16 and week 17 data
+    const [week16Matchups, week17Matchups] = await Promise.all([
+        getMatchups(leagueId, 16),
+        currentWeek >= 17 ? getMatchups(leagueId, 17) : Promise.resolve([])
+    ]);
+    
+    const team1Week16 = week16Matchups.find(m => m.roster_id === matchup.team1.roster.roster_id);
+    const team2Week16 = week16Matchups.find(m => m.roster_id === matchup.team2.roster.roster_id);
+    const team1Week17 = week17Matchups.find(m => m.roster_id === matchup.team1.roster.roster_id);
+    const team2Week17 = week17Matchups.find(m => m.roster_id === matchup.team2.roster.roster_id);
+    
+    // Helper to create player details
+    const createPlayerDetails = (starters: string[], pointsMap: Record<string, number>, projectedMap: Record<string, number>, weekNum: number, isFinal: boolean): PlayerDetail[] => {
+        return starters.map(playerId => {
+            const player = playerData[playerId];
+            const status = isFinal ? 'finished' : determinePlayerStatus(player, nflState, weekNum);
+            
+            return {
+                player_id: playerId,
+                name: player ? `${player.first_name} ${player.last_name}` : 'Unknown Player',
+                position: player?.position || 'N/A',
+                team: player?.team || 'FA',
+                points: pointsMap[playerId] || 0,
+                projected_points: projectedMap[playerId] || 0,
+                status,
+                opponent: player?.opponent || undefined
+            };
+        });
+    };
+    
+    // Create TBD players for week 17 if not yet available
+    const createTBDPlayers = (count: number): PlayerDetail[] => {
+        return Array(count).fill(null).map((_, i) => ({
+            player_id: `tbd_${i}`,
+            name: 'TBD',
+            position: 'TBD',
+            team: 'TBD',
+            points: 0,
+            projected_points: 0,
+            status: 'not_started' as const
+        }));
+    };
+    
+    // Team 1 weeks
+    const team1Week16Players = team1Week16 ? createPlayerDetails(
+        team1Week16.starters,
+        team1Week16.players_points,
+        team1Week16.players_projected || {},
+        16,
+        true
+    ) : [];
+    
+    const team1Week17Players = team1Week17 ? createPlayerDetails(
+        team1Week17.starters,
+        team1Week17.players_points,
+        team1Week17.players_projected || {},
+        17,
+        false
+    ) : createTBDPlayers(team1Week16?.starters.length || 9);
+    
+    // Team 2 weeks
+    const team2Week16Players = team2Week16 ? createPlayerDetails(
+        team2Week16.starters,
+        team2Week16.players_points,
+        team2Week16.players_projected || {},
+        16,
+        true
+    ) : [];
+    
+    const team2Week17Players = team2Week17 ? createPlayerDetails(
+        team2Week17.starters,
+        team2Week17.players_points,
+        team2Week17.players_projected || {},
+        17,
+        false
+    ) : createTBDPlayers(team2Week16?.starters.length || 9);
+    
+    // Calculate totals
+    const team1Week16Points = team1Week16?.points || 0;
+    const team1Week17Points = team1Week17?.points || 0;
+    const team1Week17Projected = team1Week17Players.reduce((sum, p) => sum + p.projected_points, 0);
+    
+    const team2Week16Points = team2Week16?.points || 0;
+    const team2Week17Points = team2Week17?.points || 0;
+    const team2Week17Projected = team2Week17Players.reduce((sum, p) => sum + p.projected_points, 0);
+    
+    // Combined projection logic:
+    // - Week 16: Show Week 16 actual + Week 16 projected
+    // - Week 17: Show Week 16 final + Week 17 projected
+    const team1TotalProjected = currentWeek === 16 
+        ? team1Week16Players.reduce((sum, p) => sum + p.projected_points, 0)
+        : team1Week16Points + team1Week17Projected;
+    
+    const team2TotalProjected = currentWeek === 16
+        ? team2Week16Players.reduce((sum, p) => sum + p.projected_points, 0)
+        : team2Week16Points + team2Week17Projected;
+    
+    return {
+        matchup_id: 999,
+        week: currentWeek,
+        is_custom_playoff: true,
+        team1: {
+            user: matchup.team1.user,
+            roster: matchup.team1.roster,
+            total_points: team1Week16Points + team1Week17Points,
+            total_projected: team1TotalProjected,
+            starters: [], // Not used for custom playoff
+            weeks: {
+                week16: {
+                    week: 16,
+                    points: team1Week16Points,
+                    projected_points: team1Week16Players.reduce((sum, p) => sum + p.projected_points, 0),
+                    players: team1Week16Players,
+                    is_final: true
+                },
+                week17: {
+                    week: 17,
+                    points: team1Week17Points,
+                    projected_points: team1Week17Projected,
+                    players: team1Week17Players,
+                    is_final: currentWeek > 17
+                }
+            }
+        },
+        team2: {
+            user: matchup.team2.user,
+            roster: matchup.team2.roster,
+            total_points: team2Week16Points + team2Week17Points,
+            total_projected: team2TotalProjected,
+            starters: [], // Not used for custom playoff
+            weeks: {
+                week16: {
+                    week: 16,
+                    points: team2Week16Points,
+                    projected_points: team2Week16Players.reduce((sum, p) => sum + p.projected_points, 0),
+                    players: team2Week16Players,
+                    is_final: true
+                },
+                week17: {
+                    week: 17,
+                    points: team2Week17Points,
+                    projected_points: team2Week17Projected,
+                    players: team2Week17Players,
+                    is_final: currentWeek > 17
+                }
+            }
+        }
+    };
+}
+
+function determinePlayerStatus(player: any, nflState: any, week: number): 'not_started' | 'live' | 'finished' {
+    // Simple logic based on NFL week state
+    // In a real implementation, you'd check individual game times
+    if (nflState.week > week) {
+        return 'finished';
+    } else if (nflState.week === week) {
+        return 'live';
+    } else {
+        return 'not_started';
     }
 }

@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getCurrentMatchups, getMatchupDetails, getLeagueStandings } from './api/matchups.js';
+import { getCurrentMatchups, getMatchupDetails, getLeagueStandings, getMatchupDetailsAPI } from './api/matchups.js';
 import { getCurrentWeek } from './sleeper/live-scoring.js';
 import axios from 'axios';
 import { API_URL } from './data/constants.js';
@@ -63,6 +63,23 @@ app.get('/api/matchups', async (req, res) => {
     } catch (error) {
         console.error('Error fetching matchups:', error);
         res.status(500).json({ error: 'Failed to fetch matchups' });
+    }
+});
+
+app.get('/api/matchups/:id/details', async (req, res) => {
+    try {
+        const matchupId = parseInt(req.params.id);
+        const week = req.query.week ? parseInt(req.query.week as string) : undefined;
+        const details = await getMatchupDetailsAPI(matchupId, week);
+        
+        if (!details) {
+            return res.status(404).json({ error: 'Matchup details not found' });
+        }
+        
+        res.json({ details });
+    } catch (error) {
+        console.error('Error fetching matchup details:', error);
+        res.status(500).json({ error: 'Failed to fetch matchup details' });
     }
 });
 

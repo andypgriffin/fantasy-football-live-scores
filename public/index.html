@@ -55,10 +55,155 @@
             padding: 20px;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
             transition: transform 0.2s;
+            cursor: pointer;
         }
         
         .matchup-card:hover {
             transform: translateY(-5px);
+        }
+        
+        .matchup-card.expanded {
+            cursor: default;
+        }
+        
+        .matchup-details {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            margin-top: 15px;
+        }
+        
+        .matchup-details.expanded {
+            max-height: 1000px;
+        }
+        
+        .players-section {
+            margin-top: 20px;
+        }
+        
+        .players-header {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .players-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .player-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 0.9rem;
+        }
+        
+        .player-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        
+        .player-name {
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .player-position {
+            background: #667eea;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+        }
+        
+        .player-team {
+            color: #666;
+            font-size: 0.8rem;
+        }
+        
+        .player-points {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+        }
+        
+        .actual-points {
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .projected-points {
+            color: #666;
+            font-size: 0.8rem;
+        }
+        
+        .player-status {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-top: 5px;
+            text-align: center;
+        }
+        
+        .player-status.live {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .player-status.finished {
+            background: #51cf66;
+            color: white;
+        }
+        
+        .player-status.not_started {
+            background: #ffd43b;
+            color: #333;
+        }
+        
+        .week-section {
+            margin-bottom: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        .week-header {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .week-totals {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        .tbd-player {
+            background: #e9ecef;
+            color: #6c757d;
+            text-align: center;
+            font-style: italic;
+        }
+        
+        .expand-indicator {
+            margin-left: 10px;
+            transition: transform 0.3s ease;
+        }
+        
+        .expand-indicator.expanded {
+            transform: rotate(180deg);
         }
         
         .matchup-header {
@@ -278,13 +423,17 @@
             matchups.forEach(matchup => {
                 const card = document.createElement('div');
                 card.className = 'matchup-card';
+                card.onclick = () => toggleMatchupDetails(card, matchup.matchup_id);
                 
                 const isCustom = matchup.is_custom_playoff;
                 const customLabel = isCustom ? '<span class="custom-playoff">9th/10th Playoff</span>' : '';
                 
                 card.innerHTML = `
                     <div class="matchup-header">
-                        <span class="matchup-id">Matchup ${matchup.matchup_id}${customLabel}</span>
+                        <span class="matchup-id">
+                            Matchup ${matchup.matchup_id}${customLabel}
+                            <span class="expand-indicator">▼</span>
+                        </span>
                         <span class="status ${matchup.status}">${matchup.status.toUpperCase()}</span>
                     </div>
                     <div class="teams">
@@ -309,10 +458,176 @@
                             <div class="team-points">${matchup.team2.points}</div>
                         </div>
                     </div>
+                    <div class="matchup-details">
+                        <div class="loading-details">Click to load player details...</div>
+                    </div>
                 `;
                 
                 container.appendChild(card);
             });
+        }
+        
+        async function toggleMatchupDetails(card, matchupId) {
+            const detailsDiv = card.querySelector('.matchup-details');
+            const indicator = card.querySelector('.expand-indicator');
+            
+            if (detailsDiv.classList.contains('expanded')) {
+                // Collapse
+                detailsDiv.classList.remove('expanded');
+                indicator.classList.remove('expanded');
+                card.classList.remove('expanded');
+                return;
+            }
+            
+            // Expand
+            detailsDiv.classList.add('expanded');
+            indicator.classList.add('expanded');
+            card.classList.add('expanded');
+            
+            // Load details if not already loaded
+            if (detailsDiv.innerHTML.includes('Click to load')) {
+                detailsDiv.innerHTML = '<div class="loading-details">Loading player details...</div>';
+                
+                try {
+                    const response = await fetch(`${API_BASE}/api/matchups/${matchupId}/details`);
+                    const data = await response.json();
+                    
+                    if (data.details) {
+                        displayMatchupDetails(detailsDiv, data.details);
+                    } else {
+                        detailsDiv.innerHTML = '<div class="error">Failed to load player details</div>';
+                    }
+                } catch (error) {
+                    console.error('Error loading matchup details:', error);
+                    detailsDiv.innerHTML = '<div class="error">Error loading player details</div>';
+                }
+            }
+        }
+        
+        function displayMatchupDetails(container, details) {
+            if (details.is_custom_playoff && details.team1.weeks) {
+                // Custom playoff with dual weeks
+                container.innerHTML = displayCustomPlayoffDetails(details);
+            } else {
+                // Regular matchup
+                container.innerHTML = displayRegularMatchupDetails(details);
+            }
+        }
+        
+        function displayRegularMatchupDetails(details) {
+            return `
+                <div class="players-section">
+                    <div class="players-header">
+                        ${details.team1.user.display_name || details.team1.user.username}
+                        <span class="week-totals">${details.team1.total_points.toFixed(1)} / ${details.team1.total_projected.toFixed(1)} pts</span>
+                    </div>
+                    <div class="players-grid">
+                        ${details.team1.starters.map(player => createPlayerCard(player)).join('')}
+                    </div>
+                </div>
+                
+                <div class="players-section">
+                    <div class="players-header">
+                        ${details.team2.user.display_name || details.team2.user.username}
+                        <span class="week-totals">${details.team2.total_points.toFixed(1)} / ${details.team2.total_projected.toFixed(1)} pts</span>
+                    </div>
+                    <div class="players-grid">
+                        ${details.team2.starters.map(player => createPlayerCard(player)).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        
+        function displayCustomPlayoffDetails(details) {
+            const team1Week16 = details.team1.weeks.week16;
+            const team1Week17 = details.team1.weeks.week17;
+            const team2Week16 = details.team2.weeks.week16;
+            const team2Week17 = details.team2.weeks.week17;
+            
+            return `
+                <div class="players-section">
+                    <div class="players-header">
+                        ${details.team1.user.display_name || details.team1.user.username}
+                        <span class="week-totals">Total: ${details.team1.total_points.toFixed(1)} / ${details.team1.total_projected.toFixed(1)} pts</span>
+                    </div>
+                    
+                    <div class="week-section">
+                        <div class="week-header">
+                            Week 16 ${team1Week16.is_final ? '(Final)' : '(Live)'}
+                            <span class="week-totals">${team1Week16.points.toFixed(1)} / ${team1Week16.projected_points.toFixed(1)} pts</span>
+                        </div>
+                        <div class="players-grid">
+                            ${team1Week16.players.map(player => createPlayerCard(player)).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="week-section">
+                        <div class="week-header">
+                            Week 17 ${team1Week17.is_final ? '(Final)' : '(Projected)'}
+                            <span class="week-totals">${team1Week17.points.toFixed(1)} / ${team1Week17.projected_points.toFixed(1)} pts</span>
+                        </div>
+                        <div class="players-grid">
+                            ${team1Week17.players.map(player => createPlayerCard(player)).join('')}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="players-section">
+                    <div class="players-header">
+                        ${details.team2.user.display_name || details.team2.user.username}
+                        <span class="week-totals">Total: ${details.team2.total_points.toFixed(1)} / ${details.team2.total_projected.toFixed(1)} pts</span>
+                    </div>
+                    
+                    <div class="week-section">
+                        <div class="week-header">
+                            Week 16 ${team2Week16.is_final ? '(Final)' : '(Live)'}
+                            <span class="week-totals">${team2Week16.points.toFixed(1)} / ${team2Week16.projected_points.toFixed(1)} pts</span>
+                        </div>
+                        <div class="players-grid">
+                            ${team2Week16.players.map(player => createPlayerCard(player)).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="week-section">
+                        <div class="week-header">
+                            Week 17 ${team2Week17.is_final ? '(Final)' : '(Projected)'}
+                            <span class="week-totals">${team2Week17.points.toFixed(1)} / ${team2Week17.projected_points.toFixed(1)} pts</span>
+                        </div>
+                        <div class="players-grid">
+                            ${team2Week17.players.map(player => createPlayerCard(player)).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function createPlayerCard(player) {
+            if (player.name === 'TBD') {
+                return `
+                    <div class="player-card tbd-player">
+                        <div class="player-header">
+                            <span class="player-name">TBD</span>
+                            <span class="player-position">TBD</span>
+                        </div>
+                        <div class="player-team">To Be Determined</div>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div class="player-card">
+                    <div class="player-header">
+                        <span class="player-name">${player.name}</span>
+                        <span class="player-position">${player.position}</span>
+                    </div>
+                    <div class="player-team">${player.team}${player.opponent ? ` vs ${player.opponent}` : ''}</div>
+                    <div class="player-points">
+                        <span class="actual-points">${player.points.toFixed(1)}</span>
+                        <span class="projected-points">/ ${player.projected_points.toFixed(1)}</span>
+                    </div>
+                    <div class="player-status ${player.status}">${player.status.replace('_', ' ').toUpperCase()}</div>
+                </div>
+            `;
         }
         
         function displayStandings(standings) {
