@@ -393,10 +393,20 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
     const nflState = await getNFLState();
     
     // Helper function to enrich player details
-    const enrichPlayerDetails = (starters: Array<{player_id: string; points: number}>, projectedPoints: Record<string, number> = {}): PlayerDetail[] => {
+    const enrichPlayerDetails = (starters: Array<{player_id: string; points: number}>, projectedPoints: Record<string, number> | null | undefined = null): PlayerDetail[] => {
         return starters.map(starter => {
             const player = playerData[starter.player_id];
             const status = determinePlayerStatus(player, nflState, currentWeek);
+            
+            // Get projected points - use actual projection if available, otherwise estimate
+            let projectedPointsValue = 0;
+            if (projectedPoints && projectedPoints[starter.player_id] !== undefined) {
+                projectedPointsValue = projectedPoints[starter.player_id]!;
+            } else if (player) {
+                // For any game without projections, estimate based on position averages
+                // This helps show meaningful "actual vs projected" comparisons
+                projectedPointsValue = getPositionProjection(player.position);
+            }
             
             return {
                 player_id: starter.player_id,
@@ -404,7 +414,7 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
                 position: player?.position || 'N/A',
                 team: player?.team || 'FA',
                 points: starter.points,
-                projected_points: projectedPoints[starter.player_id] || 0,
+                projected_points: projectedPointsValue,
                 status,
                 opponent: player?.opponent || undefined
             };
@@ -428,12 +438,12 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
     
     const team1Starters = enrichPlayerDetails(
         matchup.team1.starters,
-        team1Matchup?.players_projected || {}
+        team1Matchup?.players_projected
     );
     
     const team2Starters = enrichPlayerDetails(
         matchup.team2.starters,
-        team2Matchup?.players_projected || {}
+        team2Matchup?.players_projected
     );
     
     const team1TotalProjected = team1Starters.reduce((sum, p) => sum + p.projected_points, 0);
@@ -479,10 +489,20 @@ async function getCustomPlayoffDetails(
     const team2Week17 = week17Matchups.find(m => m.roster_id === matchup.team2.roster.roster_id);
     
     // Helper to create player details
-    const createPlayerDetails = (starters: string[], pointsMap: Record<string, number>, projectedMap: Record<string, number>, weekNum: number, isFinal: boolean): PlayerDetail[] => {
+    const createPlayerDetails = (starters: string[], pointsMap: Record<string, number>, projectedMap: Record<string, number> | null | undefined, weekNum: number, isFinal: boolean): PlayerDetail[] => {
         return starters.map(playerId => {
             const player = playerData[playerId];
             const status = isFinal ? 'finished' : determinePlayerStatus(player, nflState, weekNum);
+            
+            // Get projected points - use actual projection if available, otherwise estimate
+            let projectedPoints = 0;
+            if (projectedMap && projectedMap[playerId] !== undefined) {
+                projectedPoints = projectedMap[playerId]!;
+            } else if (player) {
+                // For any week without projections, estimate based on position averages
+                // This helps show meaningful "actual vs projected" comparisons
+                projectedPoints = getPositionProjection(player.position);
+            }
             
             return {
                 player_id: playerId,
@@ -490,7 +510,7 @@ async function getCustomPlayoffDetails(
                 position: player?.position || 'N/A',
                 team: player?.team || 'FA',
                 points: pointsMap[playerId] || 0,
-                projected_points: projectedMap[playerId] || 0,
+                projected_points: projectedPoints,
                 status,
                 opponent: player?.opponent || undefined
             };
@@ -514,7 +534,7 @@ async function getCustomPlayoffDetails(
     const team1Week16Players = team1Week16 ? createPlayerDetails(
         team1Week16.starters,
         team1Week16.players_points,
-        team1Week16.players_projected || {},
+        team1Week16.players_projected,
         16,
         true
     ) : [];
@@ -522,7 +542,7 @@ async function getCustomPlayoffDetails(
     const team1Week17Players = team1Week17 ? createPlayerDetails(
         team1Week17.starters,
         team1Week17.players_points,
-        team1Week17.players_projected || {},
+        team1Week17.players_projected,
         17,
         false
     ) : createTBDPlayers(team1Week16?.starters.length || 9);
@@ -531,7 +551,7 @@ async function getCustomPlayoffDetails(
     const team2Week16Players = team2Week16 ? createPlayerDetails(
         team2Week16.starters,
         team2Week16.players_points,
-        team2Week16.players_projected || {},
+        team2Week16.players_projected,
         16,
         true
     ) : [];
@@ -539,7 +559,7 @@ async function getCustomPlayoffDetails(
     const team2Week17Players = team2Week17 ? createPlayerDetails(
         team2Week17.starters,
         team2Week17.players_points,
-        team2Week17.players_projected || {},
+        team2Week17.players_projected,
         17,
         false
     ) : createTBDPlayers(team2Week16?.starters.length || 9);
@@ -627,4 +647,18 @@ function determinePlayerStatus(player: any, nflState: any, week: number): 'not_s
     } else {
         return 'not_started';
     }
+}
+
+function getPositionProjection(position: string): number {
+    // Rough position-based projections for when Sleeper doesn't provide them
+    const projections: Record<string, number> = {
+        'QB': 18.0,
+        'RB': 12.0,
+        'WR': 10.0,
+        'TE': 8.0,
+        'K': 7.0,
+        'DEF': 8.0
+    };
+    
+    return projections[position] || 5.0;
 }
