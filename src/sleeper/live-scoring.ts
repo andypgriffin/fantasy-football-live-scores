@@ -396,7 +396,8 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
     const enrichPlayerDetails = (starters: Array<{player_id: string; points: number}>, projectedPoints: Record<string, number> | null | undefined = null): PlayerDetail[] => {
         return starters.map(starter => {
             const player = playerData[starter.player_id];
-            const status = determinePlayerStatus(player, nflState, currentWeek, starter.points);
+            // Use the matchup week for status determination, not the current week
+            const status = determinePlayerStatus(player, nflState, matchup.week, starter.points);
             
             // Get projected points - use actual projection if available, otherwise estimate
             let projectedPointsValue = 0;
