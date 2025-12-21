@@ -644,52 +644,48 @@ function determineWeekCompletionStatus(nflState: any, week: number): boolean {
         return false;
     }
     
-    // For the current week, use intelligent logic
+    // For the current week, be more conservative
+    // Only mark as complete if we're certain all games are done
     if (nflState.week === week) {
         // If we're in playoffs, the regular season is complete
         if (nflState.season_type === 'post') {
             return true;
         }
         
-        // For Week 16, check if it's late enough that most games are done
+        // For Week 16, only mark complete if it's clearly past all game times
         if (week === 16) {
             const now = new Date();
             const currentDay = now.getDay(); // 0 = Sunday, 6 = Saturday
             const currentHour = now.getHours();
             
-            // If it's Monday or later, Week 16 is complete
+            // Only mark complete if it's Monday or later
             if (currentDay >= 1) {
                 return true;
             }
             
-            // If it's Sunday late night (after 11 PM), Week 16 is complete
-            if (currentDay === 0 && currentHour >= 23) {
+            // Or if it's very late Sunday night (after midnight)
+            if (currentDay === 0 && currentHour >= 24) {
                 return true;
             }
             
-            // Otherwise, Week 16 is still in progress
+            // Otherwise, keep as live since games might still be in progress
             return false;
         }
         
-        // For other weeks, use similar logic
+        // For other weeks, similar conservative approach
         if (week === 17) {
             const now = new Date();
             const currentDay = now.getDay();
-            const currentHour = now.getHours();
             
-            // Week 17 is typically all Sunday games
-            if (currentDay >= 1) { // Monday or later
-                return true;
-            }
-            
-            if (currentDay === 0 && currentHour >= 23) { // Sunday late night
+            // Only complete if it's Monday or later
+            if (currentDay >= 1) {
                 return true;
             }
             
             return false;
         }
         
-        // Default: current week is not complete
+        // Default: current week is not complete unless we're sure
         return false;
     }
     
@@ -697,7 +693,7 @@ function determineWeekCompletionStatus(nflState: any, week: number): boolean {
 }
 
 function determinePlayerStatus(player: any, nflState: any, week: number, playerPoints: number = 0): 'not_started' | 'live' | 'finished' {
-    // More sophisticated logic based on multiple factors
+    // More sophisticated logic based on player points and week status
     
     // If the week is completely past, all games are finished
     if (nflState.week > week) {
@@ -709,71 +705,98 @@ function determinePlayerStatus(player: any, nflState: any, week: number, playerP
         return 'not_started';
     }
     
-    // For the current week (Week 16), we need to be more intelligent
+    // For the current week, use player points as the primary indicator
     if (nflState.week === week) {
         // Check if it's a bye week team or invalid player
         if (!player || !player.team || player.team === 'FA') {
             return 'finished'; // Free agents or unknown players are considered finished
         }
         
-        // For Week 16 (December 21, 2025 is a Saturday)
-        if (week === 16) {
+        // Key insight: If a player has points, their game has started
+        if (playerPoints > 0) {
+            // Game has started and player has scored
+            // Check if the game is likely finished based on timing
             const now = new Date();
-            const currentHour = now.getHours();
             const currentDay = now.getDay(); // 0 = Sunday, 6 = Saturday
+            const currentHour = now.getHours();
             
-            // Week 16 typically has Saturday and Sunday games
-            // Saturday games usually start around 1 PM ET (4:30 PM ET, 8:15 PM ET)
-            // Sunday games are the usual 1 PM ET, 4:25 PM ET, 8:20 PM ET
-            
-            // If it's Saturday (today, Dec 21)
-            if (currentDay === 6) {
-                if (currentHour < 13) {
-                    // Before 1 PM ET - games haven't started
-                    return 'not_started';
-                } else if (currentHour >= 13 && currentHour < 23) {
-                    // During game time - games are live
-                    return 'live';
-                } else {
-                    // After 11 PM ET - Saturday games finished, Sunday games not started
-                    return playerPoints > 0 ? 'finished' : 'not_started';
-                }
-            }
-            
-            // If it's Sunday
-            if (currentDay === 0) {
-                if (currentHour < 13) {
-                    // Before 1 PM ET - Sunday games haven't started
-                    // But Saturday games are finished
-                    return playerPoints > 0 ? 'finished' : 'not_started';
-                } else if (currentHour >= 13 && currentHour < 23) {
-                    // During Sunday game time
-                    return 'live';
-                } else {
-                    // After 11 PM ET - all Week 16 games finished
+            // For Week 16 with Saturday games
+            if (week === 16) {
+                // If it's Sunday and player has Saturday points, game is finished
+                if (currentDay === 0 && playerPoints > 0) {
                     return 'finished';
                 }
+                
+                // If it's Saturday late night or later, Saturday games are finished
+                if (currentDay === 6 && currentHour >= 23) {
+                    return 'finished';
+                }
+                
+                // If it's Monday or later, all games are finished
+                if (currentDay >= 1) {
+                    return 'finished';
+                }
+                
+                // During Saturday game time with points, could be live or finished
+                // Assume finished if they have points (conservative approach)
+                return 'finished';
             }
             
-            // If it's Monday or later, all Week 16 games are finished
+            // For regular weeks, if player has points, assume game is finished
+            // (This is a simplification - in reality we'd need real-time game status)
+            return 'finished';
+        }
+        
+        // Player has 0 points - game either hasn't started or player hasn't scored yet
+        // This is the tricky part without real-time game data
+        
+        // For Week 16, use time-based heuristics
+        if (week === 16) {
+            const now = new Date();
+            const currentDay = now.getDay();
+            const currentHour = now.getHours();
+            
+            // If it's Monday or later, all games are finished (player just didn't score)
             if (currentDay >= 1) {
                 return 'finished';
             }
             
-            // If it's before Saturday (shouldn't happen for Week 16), not started
+            // If it's Sunday late night, all games are finished
+            if (currentDay === 0 && currentHour >= 23) {
+                return 'finished';
+            }
+            
+            // If it's Sunday during game time (1 PM - 11 PM), could be live
+            if (currentDay === 0 && currentHour >= 13 && currentHour < 23) {
+                return 'live';
+            }
+            
+            // If it's Sunday morning, games haven't started
+            if (currentDay === 0 && currentHour < 13) {
+                return 'not_started';
+            }
+            
+            // If it's Saturday during game time
+            if (currentDay === 6 && currentHour >= 13 && currentHour < 23) {
+                return 'live';
+            }
+            
+            // If it's Saturday before games
+            if (currentDay === 6 && currentHour < 13) {
+                return 'not_started';
+            }
+        }
+        
+        // For Week 17 (future week from current perspective)
+        if (week === 17 && nflState.week === 16) {
             return 'not_started';
         }
         
-        // For Week 17 (future week)
-        if (week === 17) {
-            return 'not_started';
-        }
-        
-        // Default fallback for current week
-        return 'live';
+        // Default for current week with no points: assume not started
+        return 'not_started';
     }
     
-    return 'live';
+    return 'not_started';
 }
 
 function getPositionProjection(position: string): number {
