@@ -2,6 +2,8 @@ import { processLiveScores, getMatchupDetails as getMatchupDetailsFromScoring } 
 import type { ProcessedMatchup, MatchupDetails } from "../sleeper/live-scoring.js";
 import { getUsers, getLeagueRosters } from "../sleeper/live-scoring.js";
 import { LEAGUE_ID } from "../data/constants.js";
+import { getSleeperProjections, calculateLiveProjections } from "../sleeper/projections.js";
+import axios from "axios";
 
 export interface MatchupSummary {
     matchup_id: number;
@@ -109,7 +111,54 @@ export async function getLeagueStandings() {
             record: `${team.wins}-${team.losses}${team.ties > 0 ? `-${team.ties}` : ''}`,
             win_percentage: Math.round((team.wins / (team.wins + team.losses + team.ties)) * 1000) / 10
         }));
-}export 
-async function getMatchupDetailsAPI(matchupId: number, week?: number): Promise<MatchupDetails | null> {
+}export async function getMatchupDetailsAPI(matchupId: number, week?: number): Promise<MatchupDetails | null> {
     return await getMatchupDetailsFromScoring(LEAGUE_ID, matchupId, week);
+}
+
+// New endpoint to test Sleeper projections
+export async function getProjectionsTest(week: number = 16) {
+    try {
+        const projections = await getSleeperProjections(week);
+        
+        // Also get raw data to see what's available
+        const rawUrl = `https://api.sleeper.app/projections/nfl/2025/${week}?season_type=regular&position[]=QB&order_by=ppr`;
+        const rawResponse = await axios.get(rawUrl);
+        const rawData = rawResponse.data;
+        
+        // Sample of raw data
+        const rawSample = Array.isArray(rawData) ? rawData.slice(0, 3).map(p => ({
+            player_id: p.player_id,
+            name: p.player ? `${p.player.first_name} ${p.player.last_name}` : 'Unknown',
+            stats: p.stats,
+            has_ppr: p.stats && p.stats.pts_ppr != null
+        })) : [];
+        
+        // Return a sample of projections for testing
+        const sample = projections.slice(0, 10).map(p => ({
+            player_id: p.player_id,
+            name: `${p.player.first_name} ${p.player.last_name}`,
+            position: p.player.position,
+            team: p.team,
+            opponent: p.opponent,
+            projected_points: p.stats.pts_ppr,
+            game_date: p.date
+        }));
+        
+        return {
+            week,
+            total_projections: projections.length,
+            sample_projections: sample,
+            raw_data_info: {
+                total_raw: Array.isArray(rawData) ? rawData.length : 0,
+                raw_sample: rawSample,
+                api_url: rawUrl
+            }
+        };
+    } catch (error) {
+        console.error('Error testing projections:', error);
+        return {
+            error: 'Failed to fetch projections',
+            message: error instanceof Error ? error.message : 'Unknown error'
+        };
+    }
 }

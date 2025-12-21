@@ -1,5 +1,6 @@
 import axios from "axios";
 import { API_URL } from "../data/constants.js";
+import { getEnhancedPlayerProjections, getPlayerProjection as getSleeperProjection } from "./projections.js";
 
 export interface PlayerDetail {
     player_id: string;
@@ -390,21 +391,37 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
     const playerData = await getPlayerData();
     const nflState = await getNFLState();
     
-    // Helper function to enrich player details
-    const enrichPlayerDetails = (starters: Array<{player_id: string; points: number}>, projectedPoints: Record<string, number> | null | undefined = null): PlayerDetail[] => {
+    // Helper function to enrich player details with enhanced projections
+    const enrichPlayerDetails = async (starters: Array<{player_id: string; points: number}>, week: number): Promise<PlayerDetail[]> => {
+        // Get current points for all players
+        const currentPoints: Record<string, number> = {};
+        starters.forEach(starter => {
+            currentPoints[starter.player_id] = starter.points;
+        });
+        
+        // Get enhanced projections (Sleeper + live algorithm)
+        const enhancedProjections = await getEnhancedPlayerProjections(
+            starters.map(s => s.player_id),
+            currentPoints,
+            week
+        );
+        
         return starters.map(starter => {
             const player = playerData[starter.player_id];
-            // Use the matchup week for status determination, not the current week
-            const status = determinePlayerStatus(player, nflState, matchup.week, starter.points);
+            const enhanced = enhancedProjections[starter.player_id];
             
-            // Get projected points - use actual projection if available, otherwise estimate
-            let projectedPointsValue = 0;
-            if (projectedPoints && projectedPoints[starter.player_id] !== undefined) {
-                projectedPointsValue = projectedPoints[starter.player_id]!;
-            } else if (player) {
-                // For any game without projections, estimate based on position averages
-                // This helps show meaningful "actual vs projected" comparisons
-                projectedPointsValue = getPlayerProjection(player, player.position, starter.player_id);
+            // Determine status from enhanced projections
+            let status: 'not_started' | 'live' | 'finished';
+            switch (enhanced?.status) {
+                case 'live':
+                case 'overtime':
+                    status = 'live';
+                    break;
+                case 'finished':
+                    status = 'finished';
+                    break;
+                default:
+                    status = 'not_started';
             }
             
             return {
@@ -413,7 +430,7 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
                 position: player?.position || 'N/A',
                 team: player?.team || 'FA',
                 points: starter.points,
-                projected_points: projectedPointsValue,
+                projected_points: enhanced?.live || enhanced?.original || 0,
                 status,
                 opponent: player?.opponent || undefined
             };
@@ -426,24 +443,8 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
     }
     
     // Regular matchup details
-    const [team1Matchup, team2Matchup] = await Promise.all([
-        getMatchups(leagueId, currentWeek).then(matchups => 
-            matchups.find(m => m.roster_id === matchup.team1.roster.roster_id)
-        ),
-        getMatchups(leagueId, currentWeek).then(matchups => 
-            matchups.find(m => m.roster_id === matchup.team2.roster.roster_id)
-        )
-    ]);
-    
-    const team1Starters = enrichPlayerDetails(
-        matchup.team1.starters,
-        team1Matchup?.players_projected
-    );
-    
-    const team2Starters = enrichPlayerDetails(
-        matchup.team2.starters,
-        team2Matchup?.players_projected
-    );
+    const team1Starters = await enrichPlayerDetails(matchup.team1.starters, currentWeek);
+    const team2Starters = await enrichPlayerDetails(matchup.team2.starters, currentWeek);
     
     const team1TotalProjected = team1Starters.reduce((sum, p) => sum + p.projected_points, 0);
     const team2TotalProjected = team2Starters.reduce((sum, p) => sum + p.projected_points, 0);
@@ -487,30 +488,51 @@ async function getCustomPlayoffDetails(
     const team1Week17 = week17Matchups.find(m => m.roster_id === matchup.team1.roster.roster_id);
     const team2Week17 = week17Matchups.find(m => m.roster_id === matchup.team2.roster.roster_id);
     
-    // Helper to create player details
-    const createPlayerDetails = (starters: string[], pointsMap: Record<string, number>, projectedMap: Record<string, number> | null | undefined, weekNum: number): PlayerDetail[] => {
-        return starters.map(playerId => {
-            const player = playerData[playerId];
-            const playerPoints = pointsMap[playerId] || 0;
-            const status = determinePlayerStatus(player, nflState, weekNum, playerPoints);
+    // Helper to create player details with enhanced projections
+    const createPlayerDetails = async (starters: string[], pointsMap: Record<string, number>, weekNum: number): Promise<PlayerDetail[]> => {
+        const startersWithPoints = starters.map(playerId => ({
+            player_id: playerId,
+            points: pointsMap[playerId] || 0
+        }));
+        
+        // Get current points for enhanced projections
+        const currentPoints: Record<string, number> = {};
+        startersWithPoints.forEach(starter => {
+            currentPoints[starter.player_id] = starter.points;
+        });
+        
+        // Get enhanced projections
+        const enhancedProjections = await getEnhancedPlayerProjections(
+            starters,
+            currentPoints,
+            weekNum
+        );
+        
+        return startersWithPoints.map(starter => {
+            const player = playerData[starter.player_id];
+            const enhanced = enhancedProjections[starter.player_id];
             
-            // Get projected points - use actual projection if available, otherwise estimate
-            let projectedPoints = 0;
-            if (projectedMap && projectedMap[playerId] !== undefined) {
-                projectedPoints = projectedMap[playerId]!;
-            } else if (player) {
-                // For any week without projections, estimate based on position averages
-                // This helps show meaningful "actual vs projected" comparisons
-                projectedPoints = getPlayerProjection(player, player.position, playerId);
+            // Determine status from enhanced projections
+            let status: 'not_started' | 'live' | 'finished';
+            switch (enhanced?.status) {
+                case 'live':
+                case 'overtime':
+                    status = 'live';
+                    break;
+                case 'finished':
+                    status = 'finished';
+                    break;
+                default:
+                    status = 'not_started';
             }
             
             return {
-                player_id: playerId,
+                player_id: starter.player_id,
                 name: player ? `${player.first_name} ${player.last_name}` : 'Unknown Player',
                 position: player?.position || 'N/A',
                 team: player?.team || 'FA',
-                points: pointsMap[playerId] || 0,
-                projected_points: projectedPoints,
+                points: starter.points,
+                projected_points: enhanced?.live || enhanced?.original || 0,
                 status,
                 opponent: player?.opponent || undefined
             };
@@ -531,32 +553,28 @@ async function getCustomPlayoffDetails(
     };
     
     // Team 1 weeks
-    const team1Week16Players = team1Week16 ? createPlayerDetails(
+    const team1Week16Players = team1Week16 ? await createPlayerDetails(
         team1Week16.starters,
         team1Week16.players_points,
-        team1Week16.players_projected,
         16
     ) : [];
     
-    const team1Week17Players = team1Week17 ? createPlayerDetails(
+    const team1Week17Players = team1Week17 ? await createPlayerDetails(
         team1Week17.starters,
         team1Week17.players_points,
-        team1Week17.players_projected,
         17
     ) : createTBDPlayers(team1Week16?.starters.length || 9);
     
     // Team 2 weeks
-    const team2Week16Players = team2Week16 ? createPlayerDetails(
+    const team2Week16Players = team2Week16 ? await createPlayerDetails(
         team2Week16.starters,
         team2Week16.players_points,
-        team2Week16.players_projected,
         16
     ) : [];
     
-    const team2Week17Players = team2Week17 ? createPlayerDetails(
+    const team2Week17Players = team2Week17 ? await createPlayerDetails(
         team2Week17.starters,
         team2Week17.players_points,
-        team2Week17.players_projected,
         17
     ) : createTBDPlayers(team2Week16?.starters.length || 9);
     
@@ -799,12 +817,18 @@ function determinePlayerStatus(player: any, nflState: any, week: number, playerP
     return 'not_started';
 }
 
-function getPlayerProjection(player: any, position: string, playerId: string): number {
-    // Try to create more realistic projections based on player data
+async function getPlayerProjection(player: any, position: string, playerId: string, week: number = 16): Promise<number> {
+    // First try to get Sleeper projection
+    try {
+        const sleeperProjection = await getSleeperProjection(playerId, week);
+        if (sleeperProjection > 0) {
+            return sleeperProjection;
+        }
+    } catch (error) {
+        console.warn(`Could not fetch Sleeper projection for player ${playerId}:`, error);
+    }
     
-    // If we have player data, we could use their season stats to estimate
-    // For now, we'll use position-based with player-specific variance
-    
+    // Fallback to position-based estimation with player-specific variance
     const baseProjections: Record<string, number> = {
         'QB': 18.0,
         'RB': 12.0,
@@ -817,16 +841,12 @@ function getPlayerProjection(player: any, position: string, playerId: string): n
     const base = baseProjections[position] || 5.0;
     
     // Create player-specific variance using player ID as seed
-    // This ensures the same player always gets the same projection
-    const playerSeed = parseInt(playerId.slice(-3)) || 1; // Use last 3 digits of player ID
-    const normalizedSeed = (playerSeed % 100) / 100; // Normalize to 0-1
+    const playerSeed = parseInt(playerId.slice(-3)) || 1;
+    const normalizedSeed = (playerSeed % 100) / 100;
     
-    // Create variance based on player seed (-25% to +25%)
-    const variance = base * 0.5; // 50% total range
+    const variance = base * 0.5;
     const offset = (normalizedSeed - 0.5) * variance;
     
-    // Ensure minimum projection of 2.0
     const projection = Math.max(2.0, base + offset);
-    
-    return Math.round(projection * 10) / 10; // Round to 1 decimal
+    return Math.round(projection * 10) / 10;
 }

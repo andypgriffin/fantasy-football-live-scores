@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getCurrentMatchups, getMatchupDetails, getLeagueStandings, getMatchupDetailsAPI } from './api/matchups.js';
+import { getCurrentMatchups, getMatchupDetails, getLeagueStandings, getMatchupDetailsAPI, getProjectionsTest } from './api/matchups.js';
 import { getCurrentWeek } from './sleeper/live-scoring.js';
 import axios from 'axios';
 import { API_URL } from './data/constants.js';
@@ -110,6 +110,18 @@ app.get('/api/standings', async (req, res) => {
     }
 });
 
+// Test endpoint for new projection system
+app.get('/api/projections/test', async (req, res) => {
+    try {
+        const week = req.query.week ? parseInt(req.query.week as string) : 16;
+        const result = await getProjectionsTest(week);
+        res.json(result);
+    } catch (error) {
+        console.error('Error testing projections:', error);
+        res.status(500).json({ error: 'Failed to test projections' });
+    }
+});
+
 // For Vercel deployment
 if (process.env.NODE_ENV !== 'production') {
     app.listen(port, () => {
@@ -120,6 +132,7 @@ if (process.env.NODE_ENV !== 'production') {
         console.log(`   GET /api/matchups/:id - Matchup details`);
         console.log(`   GET /api/standings - League standings`);
         console.log(`   GET /api/current-week - Current NFL week`);
+        console.log(`   GET /api/projections/test - Test new projection system`);
     });
 }
 
