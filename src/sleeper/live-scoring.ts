@@ -396,7 +396,7 @@ export async function getMatchupDetails(leagueId: string, matchupId: number, wee
     const enrichPlayerDetails = (starters: Array<{player_id: string; points: number}>, projectedPoints: Record<string, number> | null | undefined = null): PlayerDetail[] => {
         return starters.map(starter => {
             const player = playerData[starter.player_id];
-            const status = determinePlayerStatus(player, nflState, currentWeek);
+            const status = determinePlayerStatus(player, nflState, currentWeek, starter.points);
             
             // Get projected points - use actual projection if available, otherwise estimate
             let projectedPointsValue = 0;
@@ -492,7 +492,8 @@ async function getCustomPlayoffDetails(
     const createPlayerDetails = (starters: string[], pointsMap: Record<string, number>, projectedMap: Record<string, number> | null | undefined, weekNum: number, isFinal: boolean): PlayerDetail[] => {
         return starters.map(playerId => {
             const player = playerData[playerId];
-            const status = isFinal ? 'finished' : determinePlayerStatus(player, nflState, weekNum);
+            const playerPoints = pointsMap[playerId] || 0;
+            const status = isFinal ? 'finished' : determinePlayerStatus(player, nflState, weekNum, playerPoints);
             
             // Get projected points - use actual projection if available, otherwise estimate
             let projectedPoints = 0;
@@ -637,16 +638,84 @@ async function getCustomPlayoffDetails(
     };
 }
 
-function determinePlayerStatus(player: any, nflState: any, week: number): 'not_started' | 'live' | 'finished' {
-    // Simple logic based on NFL week state
-    // In a real implementation, you'd check individual game times
+function determinePlayerStatus(player: any, nflState: any, week: number, playerPoints: number = 0): 'not_started' | 'live' | 'finished' {
+    // More sophisticated logic based on multiple factors
+    
+    // If the week is completely past, all games are finished
     if (nflState.week > week) {
         return 'finished';
-    } else if (nflState.week === week) {
-        return 'live';
-    } else {
+    }
+    
+    // If the week is in the future, all games are not started
+    if (nflState.week < week) {
         return 'not_started';
     }
+    
+    // For the current week (Week 16), we need to be more intelligent
+    if (nflState.week === week) {
+        // Check if it's a bye week team or invalid player
+        if (!player || !player.team || player.team === 'FA') {
+            return 'finished'; // Free agents or unknown players are considered finished
+        }
+        
+        // For Week 16 (December 21, 2025 is a Saturday)
+        if (week === 16) {
+            const now = new Date();
+            const currentHour = now.getHours();
+            const currentDay = now.getDay(); // 0 = Sunday, 6 = Saturday
+            
+            // Week 16 typically has Saturday and Sunday games
+            // Saturday games usually start around 1 PM ET (4:30 PM ET, 8:15 PM ET)
+            // Sunday games are the usual 1 PM ET, 4:25 PM ET, 8:20 PM ET
+            
+            // If it's Saturday (today, Dec 21)
+            if (currentDay === 6) {
+                if (currentHour < 13) {
+                    // Before 1 PM ET - games haven't started
+                    return 'not_started';
+                } else if (currentHour >= 13 && currentHour < 23) {
+                    // During game time - games are live
+                    return 'live';
+                } else {
+                    // After 11 PM ET - Saturday games finished, Sunday games not started
+                    return playerPoints > 0 ? 'finished' : 'not_started';
+                }
+            }
+            
+            // If it's Sunday
+            if (currentDay === 0) {
+                if (currentHour < 13) {
+                    // Before 1 PM ET - Sunday games haven't started
+                    // But Saturday games are finished
+                    return playerPoints > 0 ? 'finished' : 'not_started';
+                } else if (currentHour >= 13 && currentHour < 23) {
+                    // During Sunday game time
+                    return 'live';
+                } else {
+                    // After 11 PM ET - all Week 16 games finished
+                    return 'finished';
+                }
+            }
+            
+            // If it's Monday or later, all Week 16 games are finished
+            if (currentDay >= 1) {
+                return 'finished';
+            }
+            
+            // If it's before Saturday (shouldn't happen for Week 16), not started
+            return 'not_started';
+        }
+        
+        // For Week 17 (future week)
+        if (week === 17) {
+            return 'not_started';
+        }
+        
+        // Default fallback for current week
+        return 'live';
+    }
+    
+    return 'live';
 }
 
 function getPositionProjection(position: string): number {
