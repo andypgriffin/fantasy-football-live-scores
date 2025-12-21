@@ -143,10 +143,8 @@ export async function processLiveScores(leagueId: string, week?: number): Promis
     // Get NFL state to check if games are complete
     const nflState = await getNFLState();
     
-    // Regular matchups are complete when NFL advances to next week OR enters playoffs
-    // Custom playoff (9th/10th) is complete only when week 17 is done
-    const isRegularWeekComplete = nflState.week > currentWeek || 
-                                 (nflState.week === currentWeek && nflState.season_type === 'post');
+    // More intelligent completion logic
+    const isRegularWeekComplete = determineWeekCompletionStatus(nflState, currentWeek);
     
     const [matchups, users, rosters] = await Promise.all([
         getMatchups(leagueId, currentWeek),
@@ -490,7 +488,7 @@ async function getCustomPlayoffDetails(
     const team2Week17 = week17Matchups.find(m => m.roster_id === matchup.team2.roster.roster_id);
     
     // Helper to create player details
-    const createPlayerDetails = (starters: string[], pointsMap: Record<string, number>, projectedMap: Record<string, number> | null | undefined, weekNum: number, isFinal: boolean): PlayerDetail[] => {
+    const createPlayerDetails = (starters: string[], pointsMap: Record<string, number>, projectedMap: Record<string, number> | null | undefined, weekNum: number): PlayerDetail[] => {
         return starters.map(playerId => {
             const player = playerData[playerId];
             const playerPoints = pointsMap[playerId] || 0;
@@ -537,16 +535,14 @@ async function getCustomPlayoffDetails(
         team1Week16.starters,
         team1Week16.players_points,
         team1Week16.players_projected,
-        16,
-        true
+        16
     ) : [];
     
     const team1Week17Players = team1Week17 ? createPlayerDetails(
         team1Week17.starters,
         team1Week17.players_points,
         team1Week17.players_projected,
-        17,
-        false
+        17
     ) : createTBDPlayers(team1Week16?.starters.length || 9);
     
     // Team 2 weeks
@@ -554,16 +550,14 @@ async function getCustomPlayoffDetails(
         team2Week16.starters,
         team2Week16.players_points,
         team2Week16.players_projected,
-        16,
-        true
+        16
     ) : [];
     
     const team2Week17Players = team2Week17 ? createPlayerDetails(
         team2Week17.starters,
         team2Week17.players_points,
         team2Week17.players_projected,
-        17,
-        false
+        17
     ) : createTBDPlayers(team2Week16?.starters.length || 9);
     
     // Calculate totals
@@ -637,6 +631,69 @@ async function getCustomPlayoffDetails(
             }
         }
     };
+}
+
+function determineWeekCompletionStatus(nflState: any, week: number): boolean {
+    // If the week is completely past, it's complete
+    if (nflState.week > week) {
+        return true;
+    }
+    
+    // If the week is in the future, it's not complete
+    if (nflState.week < week) {
+        return false;
+    }
+    
+    // For the current week, use intelligent logic
+    if (nflState.week === week) {
+        // If we're in playoffs, the regular season is complete
+        if (nflState.season_type === 'post') {
+            return true;
+        }
+        
+        // For Week 16, check if it's late enough that most games are done
+        if (week === 16) {
+            const now = new Date();
+            const currentDay = now.getDay(); // 0 = Sunday, 6 = Saturday
+            const currentHour = now.getHours();
+            
+            // If it's Monday or later, Week 16 is complete
+            if (currentDay >= 1) {
+                return true;
+            }
+            
+            // If it's Sunday late night (after 11 PM), Week 16 is complete
+            if (currentDay === 0 && currentHour >= 23) {
+                return true;
+            }
+            
+            // Otherwise, Week 16 is still in progress
+            return false;
+        }
+        
+        // For other weeks, use similar logic
+        if (week === 17) {
+            const now = new Date();
+            const currentDay = now.getDay();
+            const currentHour = now.getHours();
+            
+            // Week 17 is typically all Sunday games
+            if (currentDay >= 1) { // Monday or later
+                return true;
+            }
+            
+            if (currentDay === 0 && currentHour >= 23) { // Sunday late night
+                return true;
+            }
+            
+            return false;
+        }
+        
+        // Default: current week is not complete
+        return false;
+    }
+    
+    return false;
 }
 
 function determinePlayerStatus(player: any, nflState: any, week: number, playerPoints: number = 0): 'not_started' | 'live' | 'finished' {
