@@ -4,12 +4,10 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "tsx src/index.ts",
     "server": "tsx src/server.ts",
-    "debug": "tsx --inspect src/index.ts",
     "vercel-build": "tsc"
   },
   "keywords": [],
