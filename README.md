@@ -2,7 +2,7 @@
 
 A live scoring system for your Sleeper fantasy football league with custom playoff support.
 
-🏈 **Live Demo**: https://fantasy-football-live-scores.vercel.app
+🏈 **Live Demo**: https://fantasy-football-live-scores-3278.vercel.app
 
 ## Features
 
@@ -65,7 +65,7 @@ In weeks 16 and 17 the app adds a matchup (ID 999) between 9th and 10th place:
 
 ## Deploy to Vercel
 
-Pushing to `main` deploys the site automatically. To deploy by hand, run `vercel --prod`.
+Pushing to `main` deploys the site automatically.
 
 The `vercel.json` configuration handles all routing automatically.
 
@@ -151,7 +151,7 @@ fetch('/api/matchups')
 
 **Build Errors**: Ensure all imports use `.js` extensions for ES modules
 **API Errors**: Verify `LEAGUE_IDS` in constants.ts
-**Deployment Issues**: Check `vercel ls` for the latest deployment, and `vercel rollback` to undo one
+**Deployment Issues**: Check the project's Deployments page in Vercel, and use Instant Rollback to undo one
 
 ## License
 
