@@ -84,6 +84,7 @@ add the new ID to `LEAGUE_IDS` in `src/data/constants.ts`.
 ```
 src/
 ├── api/matchups.ts          # Builds API responses
+├── api/headlines.ts         # Koogler Bowl joke headlines
 ├── sleeper/
 │   ├── seasons.ts           # Finds each season's league and the default week
 │   ├── games.ts             # NFL game status and live projections

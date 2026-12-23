@@ -1,8 +1,10 @@
 import { KOOGLER_LAST_WEEK } from "../data/constants.js";
 import {
-    getMatchupDetails as getDetails, getProjectedTotal, getRosters, getUsers, processLiveScores, rankRosters, seasonPoints, userFor, winPercentage,
+    getMatchupDetails as getDetails, getRosters, getTeamWeeks, getUsers, processLiveScores, projectedTotal, rankRosters, seasonPoints, userFor, winPercentage,
 } from "../sleeper/live-scoring.js";
 import type { MatchupDetails, MatchupTeam, Roster } from "../sleeper/live-scoring.js";
+import { getHeadline, getPerformers } from "./headlines.js";
+import type { Performers } from "./headlines.js";
 import type { WeekStatus } from "../sleeper/games.js";
 import { getDefaultWeek, getNFLState, resolveLeague } from "../sleeper/seasons.js";
 
@@ -32,6 +34,8 @@ export interface MatchupsResponse {
     seasons: string[];
     week: number;
     matchups: MatchupSummary[];
+    /** Joke headline for the Koogler Bowl, or null in weeks without one. */
+    headline: string | null;
     /** Set once the final week is over. A name is null if that matchup tied or is missing. */
     results: { champion: string | null; koogler_loser: string | null } | null;
 }
@@ -57,9 +61,14 @@ export async function getMatchupsView(season?: string, week?: number): Promise<M
     const shownWeek = week ?? getDefaultWeek(await getNFLState(), league.season);
 
     const processed = await processLiveScores(league, shownWeek);
+    const performers: Record<string, Performers> = {};
     const matchups = await Promise.all(processed.map(async (matchup): Promise<MatchupSummary> => {
-        const summarize = async (team: MatchupTeam) =>
-            summarizeTeam(team, matchup.status === "final" ? null : await getProjectedTotal(league, matchup, team));
+        const summarize = async (team: MatchupTeam) => {
+            if (matchup.status === "final") return summarizeTeam(team, null);
+            const weeks = await getTeamWeeks(league, matchup, team);
+            if (matchup.is_custom_playoff) performers[team.user.display_name] = getPerformers(weeks.at(-1)!.players);
+            return summarizeTeam(team, projectedTotal(weeks));
+        };
         const [team1, team2] = await Promise.all([summarize(matchup.team1), summarize(matchup.team2)]);
         const winner = team1.points === team2.points ? "tie" : team1.points > team2.points ? "team1" : "team2";
         return {
@@ -74,7 +83,16 @@ export async function getMatchupsView(season?: string, week?: number): Promise<M
         };
     }));
 
-    return { season: league.season, seasons, week: shownWeek, matchups, results: getResults(shownWeek, matchups) };
+    const koogler = matchups.find(m => m.is_custom_playoff);
+    const betweenWeeks = processed.some(m => m.between_weeks);
+    return {
+        season: league.season,
+        seasons,
+        week: shownWeek,
+        matchups,
+        headline: koogler ? getHeadline(koogler, betweenWeeks, league.season, Date.now(), performers) : null,
+        results: getResults(shownWeek, matchups),
+    };
 }
 
 function getResults(week: number, matchups: MatchupSummary[]): MatchupsResponse["results"] {

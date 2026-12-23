@@ -31,6 +31,7 @@ To undo a bad deploy, run `vercel rollback`. To deploy on every push instead, co
 ## How things work
 
 - **Finding the league:** Sleeper only links a league to the previous year's. Starting from the newest ID in `LEAGUE_IDS`, the app searches members' leagues for one whose `previous_league_id` matches. If the league is recreated instead of renewed in Sleeper, that link is missing and the ID must be added by hand.
+- **Headlines:** the jokes are in `src/api/headlines.ts`, grouped by situation. Add a line to a list to add a joke. Inside jokes about specific people are in the second list there, keyed by Sleeper name, so update the key if someone renames their account. The headline changes with the situation or leader, otherwise every two hours; final ones stay put.
 - **Two tabs only:** the current league and the one before it. "Last season" moves forward on its own.
 - **Weeks 16 and 17 are fixed** in `constants.ts`. Check them if the league's `playoff_week_start` changes from 16.
 - **Exactly 9th vs 10th:** assumes a 10-team league.

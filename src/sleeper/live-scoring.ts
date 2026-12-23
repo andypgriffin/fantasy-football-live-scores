@@ -57,6 +57,8 @@ export interface ProcessedMatchup {
     team2: MatchupTeam;
     status: WeekStatus;
     is_custom_playoff: boolean;
+    /** Koogler Bowl only: week 16 is over and week 17 hasn't kicked off. */
+    between_weeks: boolean;
 }
 
 export interface PlayerDetail {
@@ -196,6 +198,7 @@ export async function processLiveScores(league: League, week: number): Promise<P
             team2,
             status: games.status,
             is_custom_playoff: false,
+            between_weeks: false,
         });
     }
     return processed;
@@ -231,6 +234,7 @@ async function createKooglerBowl(
         team2: team(tenth),
         status,
         is_custom_playoff: true,
+        between_weeks: weekStatus === (week === KOOGLER_FIRST_WEEK ? "final" : "upcoming"),
     };
 }
 
@@ -243,9 +247,12 @@ function scoringWeeks(matchup: ProcessedMatchup): number[] {
     return matchup.is_custom_playoff ? kooglerWeeks(matchup.week) : [matchup.week];
 }
 
-/** Projected final score, or null if projections are unavailable. Matches the total in the matchup details. */
-export async function getProjectedTotal(league: League, matchup: ProcessedMatchup, team: MatchupTeam): Promise<number | null> {
-    const weeks = await Promise.all(scoringWeeks(matchup).map(w => getTeamWeek(league, team.roster.roster_id, w)));
+export function getTeamWeeks(league: League, matchup: ProcessedMatchup, team: MatchupTeam): Promise<WeekData[]> {
+    return Promise.all(scoringWeeks(matchup).map(w => getTeamWeek(league, team.roster.roster_id, w)));
+}
+
+/** Projected final score, or null if projections are unavailable. */
+export function projectedTotal(weeks: WeekData[]): number | null {
     return sumOrNull(weeks.map(w => w.projected_points));
 }
 
@@ -253,14 +260,13 @@ export async function getMatchupDetails(league: League, matchupId: number, week:
     const matchup = (await processLiveScores(league, week)).find(m => m.matchup_id === matchupId);
     if (!matchup) return null;
 
-    const weeks = scoringWeeks(matchup);
     const [team1, team2] = await Promise.all([matchup.team1, matchup.team2].map(async (team): Promise<TeamDetails> => {
-        const weekData = await Promise.all(weeks.map(w => getTeamWeek(league, team.roster.roster_id, w)));
+        const weekData = await getTeamWeeks(league, matchup, team);
         return {
             user: team.user,
             roster: team.roster,
             total_points: team.points,
-            total_projected: sumOrNull(weekData.map(w => w.projected_points)),
+            total_projected: projectedTotal(weekData),
             weeks: weekData,
         };
     }));
