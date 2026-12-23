@@ -1,25 +1,19 @@
-import { getCurrentMatchups, getLeagueStandings } from "./api/matchups.js";
-import { getCurrentWeek } from "./sleeper/live-scoring.js";
+import { getLeagueStandings, getMatchupsView } from "./api/matchups.js";
 
 async function main() {
     try {
         console.log("🏈 Fantasy Football Live Scores");
         console.log("================================");
         
-        const currentWeek = await getCurrentWeek();
-        console.log(`\n📅 Current NFL Week: ${currentWeek}`);
+        const { season, week, matchups } = await getMatchupsView();
         
-        // Get current matchups
-        const matchups = await getCurrentMatchups();
-        
-        console.log(`\n🏆 Week ${currentWeek} Matchups:`);
+        console.log(`\n🏆 ${season} Week ${week} Matchups:`);
         console.log("--------------------------------");
         
         matchups.forEach(matchup => {
-            const status = matchup.status === 'final' ? '✅' : '🔴';
-            const customLabel = matchup.is_custom_playoff ? ' (9th/10th Place Playoff)' : '';
+            const status = matchup.status === 'final' ? '✅' : matchup.status === 'live' ? '🔴' : '🕒';
             
-            console.log(`${status} Matchup ${matchup.matchup_id}${customLabel}`);
+            console.log(`${status} ${matchup.label}`);
             console.log(`   ${matchup.team1.name} (${matchup.team1.record}): ${matchup.team1.points}`);
             console.log(`   ${matchup.team2.name} (${matchup.team2.record}): ${matchup.team2.points}`);
             
