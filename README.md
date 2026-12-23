@@ -65,11 +65,7 @@ In weeks 16 and 17 the app adds a matchup (ID 999) between 9th and 10th place:
 
 ## Deploy to Vercel
 
-```bash
-vercel --prod
-```
-
-Pushing to GitHub does not deploy on its own unless the repository is connected in the Vercel project's Git settings.
+Pushing to `main` deploys the site automatically. To deploy by hand, run `vercel --prod`.
 
 The `vercel.json` configuration handles all routing automatically.
 

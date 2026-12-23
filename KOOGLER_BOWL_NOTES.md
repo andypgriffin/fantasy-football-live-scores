@@ -17,19 +17,15 @@ The app exists because Sleeper doesn't show the 9th vs 10th place matchup (weeks
 ## Open items
 
 - **Check during a live game.** Not yet seen with real in-progress games: Sleeper's in-progress status value (anything unrecognised is treated as live) and the ESPN clock. First chance: HOU @ PHI, Thursday 2026-12-24, 8:15pm ET.
-- **Optional: deploy on every push.** Connect the GitHub repo to the Vercel project with `vercel git connect` (Vercel may ask for approval in the browser). Everything pushed to `main` would then go live right away. Not done yet.
+- **Duplicate Vercel project.** `fantasy-football-live-scores-3278` deploys the same repo. We're keeping `fantasy-football-live-scores`, so the other can be deleted.
 
 ## Deploying
 
-Pushing to `main` has not been triggering deployments: every one so far was made with the CLI. After pushing, run:
-
-```bash
-vercel --prod
-```
+The site is https://fantasy-football-live-scores.vercel.app. Its Vercel project is connected to GitHub (since 2026-12-23), so pushing to `main` deploys it. Run the tests first, because whatever is pushed goes live. To deploy by hand, run `vercel --prod`.
 
 To undo a bad deploy, run `vercel rollback`.
 
-Visitor numbers are under Analytics in the Vercel dashboard. The script tags are in the head of `public/index.html`; plain HTML needs no package.
+Visitor numbers are under Analytics in the Vercel dashboard. The script tags are in the head of `public/index.html`; plain HTML needs no package. Vercel only serves the script on deploys made after analytics is enabled for that project.
 
 ## How things work
 
