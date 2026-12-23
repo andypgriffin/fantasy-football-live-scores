@@ -1,4 +1,4 @@
-# Fantasy Football Live Scores
+# BDLLC Koogler Tracker
 
 A live scoring system for your Sleeper fantasy football league with custom playoff support.
 

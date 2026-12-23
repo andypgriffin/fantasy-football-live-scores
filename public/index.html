@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Koogler Bowl – Fantasy Football Live Scores</title>
+    <title>BDLLC Koogler Tracker</title>
     <style>
         * {
             margin: 0;
@@ -315,6 +315,38 @@
             padding: 30px;
         }
         
+        .score {
+            text-align: right;
+        }
+        
+        .team-projected {
+            color: #666;
+            font-size: 0.85rem;
+        }
+        
+        .matchup-card.koogler {
+            grid-column: 1 / -1;
+        }
+        
+        .koogler .matchup-summary {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+        
+        .koogler .matchup-main {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .koogler-photo {
+            width: 200px;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 15px;
+            flex-shrink: 0;
+        }
+        
         .custom-playoff {
             background: #ffd43b;
             color: #333;
@@ -431,6 +463,18 @@
         }
         
         @media (max-width: 600px) {
+            .koogler .matchup-summary {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .koogler-photo {
+                width: 100%;
+                height: auto;
+                aspect-ratio: 4 / 3;
+                object-position: center 30%;
+            }
+            
             .header h1 {
                 font-size: 1.6rem;
             }
@@ -446,7 +490,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🏈 Fantasy Football Live Scores</h1>
+            <h1>🏈 BDLLC Koogler Tracker</h1>
             <div class="week-info">
                 <span id="week-display">Loading...</span>
                 <button class="refresh-btn" onclick="loadData()">🔄 Refresh</button>
@@ -594,15 +638,21 @@
                                 <div class="team-record">${team.record}</div>
                             </div>
                         </div>
-                        <div class="team-points">${team.points.toFixed(2)}</div>
+                        <div class="score">
+                            <div class="team-points">${team.points.toFixed(2)}</div>
+                            ${matchup.status === 'final' ? '' : `<div class="team-projected">proj ${team.projected_points == null ? '–' : team.projected_points.toFixed(2)}</div>`}
+                        </div>
                     </div>
                 `;
             };
             
             matchups.forEach(matchup => {
                 const card = document.createElement('div');
-                card.className = 'matchup-card';
+                card.className = `matchup-card ${matchup.is_custom_playoff ? 'koogler' : ''}`;
                 card.innerHTML = `
+                    <div class="matchup-summary">
+                    ${matchup.is_custom_playoff ? '<img class="koogler-photo" src="/koogler.jpg" alt="Smiling man in glasses raising a martini">' : ''}
+                    <div class="matchup-main">
                     <div class="matchup-header">
                         <span class="matchup-id">
                             ${escapeHtml(matchup.label)}${matchup.is_custom_playoff ? '<span class="custom-playoff">9th vs 10th · Weeks 16+17</span>' : ''}
@@ -611,6 +661,8 @@
                         <span class="status ${matchup.status}">${matchup.status.toUpperCase()}</span>
                     </div>
                     <div class="teams">${teamRow(matchup, 'team1')}${teamRow(matchup, 'team2')}</div>
+                    </div>
+                    </div>
                     <div class="matchup-details"></div>
                 `;
                 card.onclick = () => toggleMatchupDetails(card, matchup.matchup_id);

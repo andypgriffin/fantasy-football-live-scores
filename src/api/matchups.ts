@@ -1,6 +1,6 @@
 import { KOOGLER_LAST_WEEK } from "../data/constants.js";
 import {
-    getMatchupDetails as getDetails, getRosters, getUsers, processLiveScores, rankRosters, seasonPoints, userFor, winPercentage,
+    getMatchupDetails as getDetails, getProjectedTotal, getRosters, getUsers, processLiveScores, rankRosters, seasonPoints, userFor, winPercentage,
 } from "../sleeper/live-scoring.js";
 import type { MatchupDetails, MatchupTeam, Roster } from "../sleeper/live-scoring.js";
 import type { WeekStatus } from "../sleeper/games.js";
@@ -10,6 +10,8 @@ export interface TeamSummary {
     name: string;
     avatar: string | null;
     points: number;
+    /** Projected final score. Null once the matchup is final, or if projections are unavailable. */
+    projected_points: number | null;
     record: string;
 }
 
@@ -40,11 +42,12 @@ function recordOf({ settings: { wins, losses, ties } }: Roster): string {
     return `${wins}-${losses}${ties > 0 ? `-${ties}` : ""}`;
 }
 
-function summarizeTeam(team: MatchupTeam): TeamSummary {
+function summarizeTeam(team: MatchupTeam, projected: number | null): TeamSummary {
     return {
         name: team.user.display_name,
         avatar: team.user.avatar,
         points: round2(team.points),
+        projected_points: projected === null ? null : round2(projected),
         record: recordOf(team.roster),
     };
 }
@@ -53,9 +56,11 @@ export async function getMatchupsView(season?: string, week?: number): Promise<M
     const { league, seasons } = await resolveLeague(season);
     const shownWeek = week ?? getDefaultWeek(await getNFLState(), league.season);
 
-    const matchups = (await processLiveScores(league, shownWeek)).map((matchup): MatchupSummary => {
-        const team1 = summarizeTeam(matchup.team1);
-        const team2 = summarizeTeam(matchup.team2);
+    const processed = await processLiveScores(league, shownWeek);
+    const matchups = await Promise.all(processed.map(async (matchup): Promise<MatchupSummary> => {
+        const summarize = async (team: MatchupTeam) =>
+            summarizeTeam(team, matchup.status === "final" ? null : await getProjectedTotal(league, matchup, team));
+        const [team1, team2] = await Promise.all([summarize(matchup.team1), summarize(matchup.team2)]);
         const winner = team1.points === team2.points ? "tie" : team1.points > team2.points ? "team1" : "team2";
         return {
             matchup_id: matchup.matchup_id,
@@ -67,7 +72,7 @@ export async function getMatchupsView(season?: string, week?: number): Promise<M
             is_custom_playoff: matchup.is_custom_playoff,
             ...(matchup.status === "final" && { winner }),
         };
-    });
+    }));
 
     return { season: league.season, seasons, week: shownWeek, matchups, results: getResults(shownWeek, matchups) };
 }

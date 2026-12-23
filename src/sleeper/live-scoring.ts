@@ -238,11 +238,22 @@ function kooglerWeeks(week: number): number[] {
     return week === KOOGLER_FIRST_WEEK ? [KOOGLER_FIRST_WEEK] : [KOOGLER_FIRST_WEEK, KOOGLER_LAST_WEEK];
 }
 
+/** The weeks whose scores count towards a matchup shown for the given week. */
+function scoringWeeks(matchup: ProcessedMatchup): number[] {
+    return matchup.is_custom_playoff ? kooglerWeeks(matchup.week) : [matchup.week];
+}
+
+/** Projected final score, or null if projections are unavailable. Matches the total in the matchup details. */
+export async function getProjectedTotal(league: League, matchup: ProcessedMatchup, team: MatchupTeam): Promise<number | null> {
+    const weeks = await Promise.all(scoringWeeks(matchup).map(w => getTeamWeek(league, team.roster.roster_id, w)));
+    return sumOrNull(weeks.map(w => w.projected_points));
+}
+
 export async function getMatchupDetails(league: League, matchupId: number, week: number): Promise<MatchupDetails | null> {
     const matchup = (await processLiveScores(league, week)).find(m => m.matchup_id === matchupId);
     if (!matchup) return null;
 
-    const weeks = matchup.is_custom_playoff ? kooglerWeeks(week) : [week];
+    const weeks = scoringWeeks(matchup);
     const [team1, team2] = await Promise.all([matchup.team1, matchup.team2].map(async (team): Promise<TeamDetails> => {
         const weekData = await Promise.all(weeks.map(w => getTeamWeek(league, team.roster.roster_id, w)));
         return {

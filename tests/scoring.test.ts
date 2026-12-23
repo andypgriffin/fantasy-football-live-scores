@@ -100,6 +100,16 @@ describe('projections', () => {
         expect(urls.find(u => u.includes('/projections/'))).toContain('api.sleeper.app/projections/nfl/2026/16');
     });
 
+    it('shows the same projected totals on the main page as in the details', async () => {
+        mockSleeper(inWeek(17, { 16: DONE, 17: PRE }));
+        const view = await getMatchupsView();
+        expect(koogler(view).team1.projected_points).toBe(129);
+        expect((await getMatchupDetails(999))!.team1.total_projected).toBe(129);
+        expect(view.matchups[1]!.team1.projected_points).toBe(20);
+        mockSleeper(inWeek(17, { 17: DONE }));
+        expect(koogler(await getMatchupsView()).team1.projected_points).toBeNull();
+    });
+
     it('reports unknown rather than inventing numbers when Sleeper has none', async () => {
         mockSleeper(inWeek(16, { 16: PRE }, [['/projections/', {}]]));
         const team = (await getMatchupDetails(999))!.team1;
