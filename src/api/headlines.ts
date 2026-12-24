@@ -1,4 +1,4 @@
-import { callName } from "../data/owners.js";
+import { callName, OWNERS } from "../data/owners.js";
 import type { MatchupSummary } from "./matchups.js";
 import type { PlayerDetail } from "../sleeper/live-scoring.js";
 
@@ -9,77 +9,78 @@ import type { PlayerDetail } from "../sleeper/live-scoring.js";
  * {margin}               points between them
  * {favorite} / {underdog} by projected score; lines using these are skipped when there's no projection
  * {team1} / {team2}      9th and 10th place
+ * {member}               somebody in the league who isn't in this game, for quotes
  *
  * People are called by last name, nickname or first name in turn (see data/owners.ts).
  */
 export const HEADLINES = {
     upcoming: [
-        "Two teams enter, nobody is proud",
+        "Sources close to both teams ask not to be named, or associated",
         "{team1} and {team2} meet to settle who's worse",
-        "{underdog} is projected to lose. Shocking.",
+        "{underdog} is projected to lose, according to everyone",
         "Ten teams in this league. These are the worst.",
-        "{favorite} is favored, for once in their life",
+        "{favorite} is favored. {member} demands an investigation.",
         "15 weeks in, {team1} and {team2} are still learning the ropes",
         "Sleeper refuses to show this game. Can you blame it?",
-        "Somebody has to win this. Unfortunately.",
+        "Somebody has to win this, league officials admit",
         "The battle for ninth place, brought to you by bad decisions",
         "Experts predict a winner, reluctantly",
-        "Both teams promise to try this time",
+        "Both teams promise to try this time. {member} has doubts.",
     ],
     scoreless: [
         "Zero to zero, exactly on brand",
         "Kickoff has happened. Points have not.",
         "Still scoreless, and this may be the highlight",
         "The scoreboard is as empty as the trophy case",
-        "Nobody has scored. Nobody is surprised.",
-        "Zero points, and it's still the best either team has looked",
+        "Nobody has scored. \"I've seen enough,\" says {member}.",
+        "Zero points is the best either team has looked, analysts say",
         "A defensive battle, if you're feeling generous",
     ],
     tied: [
         "Dead even, which is to say equally bad",
         "All tied up. Neither deserves the lead.",
-        "Tied, and somehow both teams are losing",
+        "Both teams somehow losing in tie game, witnesses say",
         "Perfectly balanced, perfectly terrible",
     ],
     close: [
         "{margin} points separate bad from worse",
-        "Too close to call, too ugly to watch",
+        "\"Too close to call, too ugly to watch,\" says {member}, still watching",
         "{leader} leads by {margin}. Please clap.",
         "{trailer} is only {margin} back in the race to not be last",
         "A {margin}-point tug of war between two teams who can't find the rope",
         "{margin} points apart and miles from good",
-        "{leader} by {margin} in a thriller for nobody",
-        "Separated by {margin} points and very little talent",
+        "{leader} by {margin} in what {member} calls \"a cry for help\"",
+        "Scouts: {margin} points and very little talent separate these teams",
         "{trailer} is {margin} back. This is what passes for drama.",
     ],
     leading: [
         "{trailer} trails by {margin}. Old habits.",
         "{leader} is up {margin}. Still not a good team.",
-        "{trailer} is {margin} points away from mediocre",
+        "{trailer} is {margin} points away from mediocre, doctors say",
         "{leader} finally found someone worse",
         "{trailer} is on the ropes, down {margin}",
-        "{trailer} is down {margin}. It's not the refs.",
-        "{leader} is up {margin} and already insufferable",
+        "{trailer} is down {margin}. It's not the refs, say the refs.",
+        "{leader} is up {margin} and already insufferable, {member} reports",
         "{trailer} is down {margin} and checking the waiver wire",
         "{leader} leads by {margin}. The scouts left early.",
     ],
     blowout: [
-        "{trailer} is down {margin}. Someone check on them.",
-        "{trailer} is making {leader} look good",
+        "{trailer} is down {margin}. {member} called in to identify the lineup.",
+        "{trailer} is making {leader} look good, which experts thought impossible",
         "{leader} is up {margin} on a team that gave up in October",
         "Down {margin}, {trailer} would like to speak to the commissioner",
         "{trailer}'s season, dead at 16 weeks. Services Tuesday.",
         "Down {margin}, {trailer}'s lineup is receiving last rites",
         "{trailer} is down {margin}. In lieu of flowers, send points.",
         "{trailer} tried the rope-a-dope. Only the dope part worked.",
-        "{leader} by {margin}. Avert your eyes.",
-        "Mercy rule requested: {leader} by {margin}",
+        "Coroner called early with {leader} up {margin}",
+        "Commish weighs mercy rule with {leader} up {margin}",
         "{trailer} is down {margin}. Parental guidance is advised.",
     ],
     chokeWatch: [
-        "{leader} is up {margin} and about to blow it",
+        "{leader} is up {margin} and about to blow it, multiple sources say",
         "{leader} leads by {margin}. The projections are laughing.",
-        "Enjoy it while it lasts, {leader}",
+        "{member} tells {leader} to enjoy it while it lasts",
         "{trailer} is down {margin} and somehow still favored",
         "{leader} leads by {margin}, for now, allegedly",
         "{leader} is up {margin}. Nobody told the projections.",
@@ -89,15 +90,15 @@ export const HEADLINES = {
         "{trailer} is down {margin} with a whole week left to get worse",
         "Halftime: {leader} by {margin}, dignity by nobody",
         "{trailer} has one week to find {margin} points and some pride",
-        "{leader} is up {margin} with a whole week to ruin it",
-        "One week down, {margin} points apart, no lessons learned",
+        "{leader} is up {margin} with a whole week to ruin it. {member} likes the odds.",
+        "One week down, {margin} points apart. Investigators find no lessons learned.",
         "{trailer} is down {margin}. The film session was canceled out of kindness.",
         "Intermission: {leader} by {margin}. Nobody asked for an encore.",
     ],
     final: [
         "{trailer} is officially the worst",
         "{trailer} loses by {margin}. Nobody is surprised.",
-        "Last place belongs to {trailer}. It always did.",
+        "Last place belongs to {trailer}. It always did, historians say.",
         "{leader} is ninth best out of ten. {trailer} is worse.",
     ],
     finalTie: ["A tie. They couldn't even lose right."],
@@ -130,14 +131,14 @@ export const PERSONAL_HEADLINES: Record<string, Record<Moment, string[]>> = {
             "{andy} posts rope pickup hours ahead of {me}'s game",
             "{me} got drunk and slept through the draft. This is that team.",
             "{me}'s game plan: nap, Doritos, Drumstick, nap",
-            "{me} is awake and possibly sober. Nobody was ready for this.",
-            "{me} sets seven alarms for kickoff",
+            "{me} is awake and possibly sober, according to unconfirmed reports",
+            "{me} sets seven alarms for kickoff. {member} likes the alarms' chances of losing.",
             "{me} arrives with a pillow and a family-size bag of Doritos",
             "Historians confirm {me}'s {kooglers} Kooglers is a league record",
             "{me} is questionable (nap)",
         ],
         scoreless: [
-            "No points yet. {me} is still asleep.",
+            "No points yet. {me} is still asleep, neighbors confirm.",
             "{me} has zero points and {kooglers} Kooglers",
             "{me} hits snooze on the opening kickoff",
         ],
@@ -147,15 +148,15 @@ export const PERSONAL_HEADLINES: Record<string, Record<Moment, string[]>> = {
             "{me} gets {bustPoints} from {bust}; {andy} leaves the rope on the porch",
             "{opponentStar} goes off for {opponentStarPoints}; {me} texts {andy} about the rope",
             "{me} learns {bust} scored {bustPoints}, goes back to bed",
-            "{star} has {starPoints} and {me} has no idea",
+            "{star} has {starPoints}. {me} could not be woken for comment.",
             "{bust} gives {me} {bustPoints}. A Drumstick would have scored more.",
             "{opponent} gets {opponentStarPoints} from {opponentStar}; {me} pulls the blanket up",
         ],
         leading: [
-            "{me} is up {margin}. Someone must have woken him.",
+            "{me} is up {margin}. Police want to know who woke him.",
             "{me} leads by {margin}, powered by Doritos and Drumsticks",
             "{me} is up {margin} and trying to dodge Koogler number {kooglers}",
-            "{me} is winning by {margin} in his sleep, literally",
+            "{me} is winning by {margin} in his sleep, medical staff confirm",
             "{me} is up {margin}. {andy} puts the rope back in storage.",
             "{me} leads by {margin}. That's {kooglers} Kooglers of experience.",
         ],
@@ -164,18 +165,18 @@ export const PERSONAL_HEADLINES: Record<string, Record<Moment, string[]>> = {
             "Down {margin}, {me} closes in on Koogler number {kooglers}",
             "{me} is down {margin} and needs a ride to get Doritos",
             "{me} is down {margin} and the Drumsticks are melting",
-            "{me} is down {margin}. Turns out you should be awake to draft.",
+            "{me} is down {margin}. Study finds you should be awake to draft.",
             "{me} is on the ropes, down {margin}, and using them as a hammock",
             "Breaking: {me} spotted elbow-deep in the Drumstick freezer, down {margin}",
             "Witnesses report {me} asleep in a Doritos aisle, down {margin}",
             "{me}, down {margin}: \"Andy I'm omw to pick up the rope\"",
             "{me} is down {margin} and asking {andy} what time he can swing by for the rope",
-            "{me} is down {margin} and hits snooze",
+            "{me}, down {margin}, asks for five more minutes, sources say",
             "{me} is down {margin}. He'll look into it after this nap.",
             "{me} trails by {margin}. Make it {kooglers} Kooglers, give or take.",
         ],
         blowout: [
-            "{me}'s season has died in its sleep",
+            "{me}'s season has died in its sleep, family confirms",
             "{me} is down {margin}. In lieu of flowers, send Drumsticks.",
             "Police find {me}'s lineup unresponsive. He's just napping.",
             "{me} asks if {kooglers} Kooglers gets you a free one",
@@ -212,7 +213,7 @@ export const PERSONAL_HEADLINES: Record<string, Record<Moment, string[]>> = {
         leading: [
             "Eric Antonowhatever is up {margin}",
             "Eric leads by {margin}. The announcers are sticking with Eric.",
-            "Eric Antibiotics is up {margin}",
+            "Eric Antibiotics is up {margin}. Doctors can't explain it.",
             "Eric Antonides leads by {margin}. Autocorrect disagrees.",
             "{me} is up {margin}. The jersey still has a typo.",
         ],
@@ -220,14 +221,14 @@ export const PERSONAL_HEADLINES: Record<string, Record<Moment, string[]>> = {
             "Eric Alphabet Soup is down {margin}",
             "Eric Antonides is down {margin}. At least nobody can pronounce who's losing.",
             "{me} is on the ropes, down {margin}. The announcers are still tangled up in the name.",
-            "Eric Antihistamine is down {margin}",
+            "Eric Antihistamine is down {margin}, says {member}, or tries to",
             "{me} trails by {margin}. Vowels aren't worth points.",
             "Eric Antonides is down {margin}. Send condolences to Eric A.",
             "{me} is down {margin} and blaming whoever spelled the lineup",
             "Down {margin}, Eric Antarctica has gone cold",
         ],
         blowout: [
-            "{me}'s season is dead. The headstone will be misspelled.",
+            "{me}'s season is dead, says coroner. The headstone will be misspelled.",
             "Down {margin}, Eric Antonides gets a eulogy nobody can pronounce",
         ],
         won: ["Eric A-something finishes ninth. Spelling to be confirmed."],
@@ -321,11 +322,16 @@ export function getHeadline(
         teams.underdog = team1Favored ? team2.name : team1.name;
     }
 
+    const bystanders = Object.keys(OWNERS).filter(name => ![team1.name, team2.name].some(team => team.toLowerCase() === name));
+
     /** Fills in a line, or returns null if it needs something we don't have, like a big game. */
     const write = (id: string, people: Record<string, string>, values: Record<string, string> = {}): Headline | null => {
         const nameTurn = turn + hash(id);
+        // Last name or nickname only: the league has two Ryans, and a Zack and a Zac
+        const mixed = hash(`${turn} ${id}`);
+        const member = callName(pick(bystanders, mixed), Math.floor(mixed / bystanders.length) % 2);
         const text = id.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
-            people[key] !== undefined ? callName(people[key], nameTurn) : values[key] ?? shared[key] ?? placeholder);
+            key === "member" ? member : people[key] !== undefined ? callName(people[key], nameTurn) : values[key] ?? shared[key] ?? placeholder);
         return text.includes("{") ? null : { id, text };
     };
 

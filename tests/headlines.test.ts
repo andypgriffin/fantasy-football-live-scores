@@ -80,6 +80,13 @@ describe('names', () => {
     });
 });
 
+it('quotes league members who are not in the game', () => {
+    const quoted = overTime(game('upcoming', [0, 100], [0, 90], ERIC, ZACK))
+        .filter(h => h.id.startsWith('Both teams promise')).map(h => h.text.match(/time\. (.+) has doubts/)![1]);
+    expect(new Set(quoted).size).toBeGreaterThan(5);
+    quoted.forEach(name => expect(name).not.toMatch(/^(Zack|Jones|Jonesy|Eric|Antonides|EA)$/));
+});
+
 describe('inside jokes', () => {
     const player = (name: string, points: number, status = 'finished', position = 'RB') =>
         ({ player_id: name, name, position, team: 'X', points, projected_points: points, status }) as Parameters<typeof getPerformers>[0][number];
@@ -94,7 +101,8 @@ describe('inside jokes', () => {
     });
 
     it('only appear for the people they are about', () => {
-        expect(lines(game('live', [40, 100], [20, 90]))).not.toMatch(/Zack|Jones|Eric|Antonides|EA/);
+        const ids = overTime(game('live', [40, 100], [20, 90])).map(h => h.id);
+        expect(HEADLINES.leading).toEqual(expect.arrayContaining(ids));
     });
 
     it('save the funeral jokes for a blowout', () => {
