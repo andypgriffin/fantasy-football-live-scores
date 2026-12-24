@@ -144,6 +144,7 @@
         th, td { padding: 11px 10px; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
         thead th { font-size: 14px; font-weight: 600; border-bottom: 2px solid var(--ink); overflow-wrap: normal; }
         tbody th { font-weight: 600; }
+        tbody th .small { font-weight: 400; }
         th:last-child, td:last-child { text-align: right; }
         .bottom-two { background: var(--red-tint); }
 
@@ -273,7 +274,7 @@
                 <div class="team ${lost ? 'loser' : ''}">
                     <div>
                         <div class="team-name">${escapeHtml(team.name)}</div>
-                        <div class="small">${team.record}</div>
+                        <div class="small">${team.owner ? `${escapeHtml(team.owner)}, ` : ''}${team.record}</div>
                     </div>
                     <div class="score">
                         <div class="points">${formatPoints(team.points)}</div>
@@ -396,7 +397,7 @@
             $('standings-body').innerHTML = standings.map(team => `
                 <tr class="${team.rank === 9 || team.rank === 10 ? 'bottom-two' : ''}">
                     <td>${team.rank}</td>
-                    <th scope="row">${escapeHtml(team.name)}</th>
+                    <th scope="row">${escapeHtml(team.name)}${team.owner ? `<div class="small">${escapeHtml(team.owner)}</div>` : ''}</th>
                     <td>${team.record}</td>
                     <td>${formatPoints(team.points_for)}</td>
                 </tr>

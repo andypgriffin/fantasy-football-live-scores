@@ -3,6 +3,7 @@ import {
     getMatchupDetails as getDetails, getRosters, getTeamWeeks, getUsers, processLiveScores, projectedTotal, rankRosters, seasonPoints, userFor, winPercentage,
 } from "../sleeper/live-scoring.js";
 import type { MatchupDetails, MatchupTeam, Roster } from "../sleeper/live-scoring.js";
+import { getOwner } from "../data/owners.js";
 import { getHeadline, getPerformers } from "./headlines.js";
 import type { Performers } from "./headlines.js";
 import type { WeekStatus } from "../sleeper/games.js";
@@ -10,6 +11,8 @@ import { getDefaultWeek, getNFLState, resolveLeague } from "../sleeper/seasons.j
 
 export interface TeamSummary {
     name: string;
+    /** The owner's real name, if we know it. */
+    owner: string | null;
     avatar: string | null;
     points: number;
     /** Projected final score. Null once the matchup is final, or if projections are unavailable. */
@@ -46,9 +49,15 @@ function recordOf({ settings: { wins, losses, ties } }: Roster): string {
     return `${wins}-${losses}${ties > 0 ? `-${ties}` : ""}`;
 }
 
+function ownerName(teamName: string): string | null {
+    const owner = getOwner(teamName);
+    return owner ? `${owner.first} ${owner.last}` : null;
+}
+
 function summarizeTeam(team: MatchupTeam, projected: number | null): TeamSummary {
     return {
         name: team.user.display_name,
+        owner: ownerName(team.user.display_name),
         avatar: team.user.avatar,
         points: round2(team.points),
         projected_points: projected === null ? null : round2(projected),
@@ -90,7 +99,7 @@ export async function getMatchupsView(season?: string, week?: number): Promise<M
         seasons,
         week: shownWeek,
         matchups,
-        headline: koogler ? getHeadline(koogler, betweenWeeks, league.season, Date.now(), performers) : null,
+        headline: koogler ? getHeadline(koogler, betweenWeeks, league.season, Date.now(), performers).text : null,
         results: getResults(shownWeek, matchups),
     };
 }
@@ -120,6 +129,7 @@ export async function getLeagueStandings(season?: string) {
         return {
             rank: index + 1,
             name: user.display_name,
+            owner: ownerName(user.display_name),
             avatar: user.avatar,
             wins,
             losses,
